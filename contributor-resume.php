@@ -1,0 +1,103 @@
+<?php
+/**
+ * Plugin Name:       Contributor Résumé
+ * Plugin URI:        https://servicios.ayudawp.com
+ * Description:       Your WordPress contributor résumé — profile, badges, impact, plugins, translations, photos, support and GitHub, in one beautiful, always-up-to-date block.
+ * Version:           1.0.0
+ * Requires at least: 6.2
+ * Requires PHP:      7.4
+ * Author:            Fernando Tellado
+ * Author URI:        https://tellado.es
+ * License:           GPL-2.0-or-later
+ * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
+ * Text Domain:       contributor-resume
+ */
+
+// Prevent direct file access.
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+// Plugin constants.
+define( 'CRESUME_VERSION', '1.0.0' );
+
+// Bump to invalidate every cache entry at once (envelope or data shape changes).
+define( 'CRESUME_CACHE_VERSION', '1' );
+define( 'CRESUME_FILE', __FILE__ );
+define( 'CRESUME_DIR', plugin_dir_path( __FILE__ ) );
+define( 'CRESUME_URL', plugin_dir_url( __FILE__ ) );
+
+// Minimum requirements check.
+function cresume_meets_requirements() {
+	if ( version_compare( PHP_VERSION, '7.4', '<' ) ) {
+		return false;
+	}
+	if ( version_compare( get_bloginfo( 'version' ), '6.2', '<' ) ) {
+		return false;
+	}
+	return true;
+}
+
+if ( ! cresume_meets_requirements() ) {
+	add_action( 'admin_notices', 'cresume_requirements_notice' );
+	return;
+}
+
+/**
+ * Display requirements notice.
+ */
+function cresume_requirements_notice() {
+	echo '<div class="notice notice-error"><p>' .
+		esc_html__( 'Contributor Résumé requires PHP 7.4+ and WordPress 6.2+.', 'contributor-resume' ) .
+		'</p></div>';
+}
+
+// Core engine.
+require_once CRESUME_DIR . 'includes/class-cresume-cache.php';
+require_once CRESUME_DIR . 'includes/class-cresume-refresh.php';
+require_once CRESUME_DIR . 'includes/class-cresume-renderer.php';
+require_once CRESUME_DIR . 'includes/class-cresume-snapshot.php';
+
+// Data sources.
+require_once CRESUME_DIR . 'includes/sources/class-cresume-api-client.php';
+require_once CRESUME_DIR . 'includes/sources/class-cresume-source-profile.php';
+require_once CRESUME_DIR . 'includes/sources/class-cresume-source-plugins.php';
+require_once CRESUME_DIR . 'includes/sources/class-cresume-source-themes.php';
+require_once CRESUME_DIR . 'includes/sources/class-cresume-source-photos.php';
+require_once CRESUME_DIR . 'includes/sources/class-cresume-source-credits.php';
+require_once CRESUME_DIR . 'includes/sources/class-cresume-source-github.php';
+require_once CRESUME_DIR . 'includes/sources/class-cresume-source-forums.php';
+
+// Profile section parsers.
+require_once CRESUME_DIR . 'includes/sources/parsers/class-cresume-parser-hero.php';
+require_once CRESUME_DIR . 'includes/sources/parsers/class-cresume-parser-impact.php';
+require_once CRESUME_DIR . 'includes/sources/parsers/class-cresume-parser-team-focus.php';
+require_once CRESUME_DIR . 'includes/sources/parsers/class-cresume-parser-releases.php';
+require_once CRESUME_DIR . 'includes/sources/parsers/class-cresume-parser-time.php';
+require_once CRESUME_DIR . 'includes/sources/parsers/class-cresume-parser-translations.php';
+require_once CRESUME_DIR . 'includes/sources/parsers/class-cresume-parser-bio.php';
+require_once CRESUME_DIR . 'includes/sources/parsers/class-cresume-parser-job.php';
+require_once CRESUME_DIR . 'includes/sources/parsers/class-cresume-parser-activity.php';
+
+// Product surface.
+require_once CRESUME_DIR . 'includes/class-cresume-settings.php';
+require_once CRESUME_DIR . 'includes/class-cresume-ajax.php';
+require_once CRESUME_DIR . 'includes/class-cresume-block.php';
+require_once CRESUME_DIR . 'includes/class-cresume-shortcode.php';
+require_once CRESUME_DIR . 'includes/class-cresume-assets.php';
+require_once CRESUME_DIR . 'includes/class-cresume-plugin.php';
+
+// Lifecycle hooks must live in the main file. No capability guard here: the
+// activation hook itself implies permission, and under WP-CLI there is no
+// logged-in user (a guard would silently skip creating the defaults).
+register_activation_hook( CRESUME_FILE, array( 'Cresume_Plugin', 'activate' ) );
+register_deactivation_hook( CRESUME_FILE, array( 'Cresume_Plugin', 'deactivate' ) );
+
+// Initialize.
+Cresume_Plugin::get_instance();
+
+// WP-CLI commands.
+if ( defined( 'WP_CLI' ) && WP_CLI ) {
+	require_once CRESUME_DIR . 'includes/class-cresume-cli.php';
+	WP_CLI::add_command( 'cresume', 'Cresume_CLI' );
+}

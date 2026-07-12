@@ -1,0 +1,567 @@
+/**
+ * Contributor Résumé — settings screen.
+ */
+
+.cresume-wrap .cresume-intro {
+	font-size: 15px;
+	color: #50575e;
+	max-width: 640px;
+}
+
+.cresume-layout {
+	display: flex;
+	gap: 24px;
+	margin-top: 16px;
+}
+
+.cresume-main {
+	flex: 1;
+	max-width: 760px;
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+}
+
+.cresume-card {
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 8px;
+	padding: 20px 24px;
+	box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+}
+
+.cresume-card h2 {
+	margin-top: 0;
+	font-size: 16px;
+}
+
+.cresume-actions {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	margin: 16px 0 4px;
+}
+
+/* Probe rows */
+
+.cresume-probe-list {
+	margin: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.cresume-probe-row {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 10px 14px;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+	background: #f6f7f7;
+	margin: 0;
+}
+
+.cresume-probe-row .spinner {
+	float: none;
+	margin: 0;
+}
+
+.cresume-probe-status {
+	min-width: 32px;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-weight: 700;
+}
+
+.cresume-probe-avatar {
+	border-radius: 50%;
+}
+
+.cresume-probe-row.is-ok {
+	border-color: #00a32a;
+	background: #edfaef;
+}
+
+.cresume-probe-row.is-ok .cresume-probe-status {
+	color: #00a32a;
+}
+
+.cresume-probe-row.is-empty {
+	border-color: #dcdcde;
+	background: #f6f7f7;
+	color: #646970;
+}
+
+.cresume-probe-row.is-fail {
+	border-color: #d63638;
+	background: #fcf0f1;
+}
+
+.cresume-probe-row.is-fail .cresume-probe-status {
+	color: #d63638;
+}
+
+.cresume-probe-label {
+	font-weight: 600;
+	min-width: 170px;
+}
+
+.cresume-probe-summary {
+	color: #50575e;
+}
+
+/* Success panel */
+
+.cresume-success {
+	margin-top: 18px;
+	padding: 16px 18px;
+	border: 1px solid #00a32a;
+	border-radius: 6px;
+	background: #edfaef;
+}
+
+.cresume-success h3 {
+	margin: 0 0 4px;
+}
+
+/* Sources table */
+
+.cresume-card--sources h2 {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.cresume-sources-table {
+	margin-top: 8px;
+}
+
+.cresume-sources-table .spinner {
+	float: none;
+	margin: 0;
+}
+
+.cresume-chip {
+	display: inline-block;
+	padding: 2px 10px;
+	border-radius: 999px;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.6;
+}
+
+.cresume-chip--ok {
+	background: #edfaef;
+	color: #007017;
+	box-shadow: inset 0 0 0 1px #00a32a;
+}
+
+.cresume-chip--empty,
+.cresume-chip--pending,
+.cresume-chip--disabled {
+	background: #f0f0f1;
+	color: #646970;
+	box-shadow: inset 0 0 0 1px #c3c4c7;
+}
+
+.cresume-chip--unavailable {
+	background: #fcf0f1;
+	color: #b32d2e;
+	box-shadow: inset 0 0 0 1px #d63638;
+}
+
+/* Two-column layout with sticky preview */
+
+.cresume-layout {
+	align-items: flex-start;
+}
+
+.cresume-side {
+	flex: 1;
+	min-width: 460px;
+	flex-shrink: 0;
+	position: sticky;
+	top: 46px;
+}
+
+.cresume-preview-card {
+	max-height: calc(100vh - 80px);
+	overflow: auto;
+}
+
+.cresume-preview-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 12px;
+}
+
+.cresume-preview-head h2 {
+	margin: 0;
+}
+
+.cresume-viewport-toggle .button.is-active {
+	background: #3858e9;
+	border-color: #3858e9;
+	color: #fff;
+}
+
+/* The frame constrains width; mobile centers a phone-width column. */
+.cresume-preview-frame {
+	transition: max-width 0.2s ease;
+}
+
+.cresume-preview-frame[data-viewport="mobile"] {
+	max-width: 390px;
+	margin: 0 auto;
+	padding: 10px;
+	border: 1px solid #dcdcde;
+	border-radius: 18px;
+	box-shadow: 0 1px 4px rgba(16, 24, 40, 0.08);
+}
+
+.cresume-preview.is-loading {
+	opacity: 0.5;
+	transition: opacity 0.15s ease;
+}
+
+.cresume-preview__loading {
+	color: #646970;
+}
+
+/* Give the main column a sensible cap so the preview gets the free space. */
+.cresume-main {
+	max-width: 720px;
+}
+
+@media (max-width: 1280px) {
+	.cresume-layout {
+		flex-direction: column;
+	}
+	.cresume-main {
+		max-width: none;
+	}
+	.cresume-side {
+		width: 100%;
+		min-width: 0;
+		position: static;
+	}
+}
+
+/* Display panel */
+
+.cresume-display {
+	margin-top: 20px;
+	padding-top: 16px;
+	border-top: 1px solid #dcdcde;
+}
+
+.cresume-display h3 {
+	margin: 18px 0 8px;
+}
+
+.cresume-field {
+	margin-bottom: 16px;
+}
+
+/* Appearance controls in two columns to use the panel width. */
+.cresume-appearance-grid {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 8px 24px;
+	align-items: start;
+	margin-bottom: 8px;
+}
+
+.cresume-appearance-grid .cresume-field {
+	margin-bottom: 8px;
+}
+
+@media (max-width: 782px) {
+	.cresume-appearance-grid {
+		grid-template-columns: 1fr;
+	}
+}
+
+.cresume-field > label,
+.cresume-field > legend {
+	display: block;
+	font-weight: 600;
+	margin-bottom: 6px;
+}
+
+.cresume-field--inline {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.cresume-field--inline > label {
+	margin-bottom: 0;
+}
+
+.cresume-inline {
+	font-weight: 400 !important;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.cresume-accent-row {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+}
+
+/* Skin cards */
+
+.cresume-skins {
+	display: flex;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+
+.cresume-skin-card {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+	padding: 10px 14px;
+	border: 2px solid #dcdcde;
+	border-radius: 8px;
+	cursor: pointer;
+	font-weight: 600;
+	min-width: 96px;
+}
+
+.cresume-skin-card input {
+	position: absolute;
+	opacity: 0;
+}
+
+.cresume-skin-card:has( input:checked ) {
+	border-color: #3858e9;
+	background: #f0f3ff;
+}
+
+.cresume-skin-swatch {
+	width: 100%;
+	height: 40px;
+	border-radius: 5px;
+	border: 1px solid #dcdcde;
+}
+
+.cresume-skin-card--modern .cresume-skin-swatch {
+	background: linear-gradient(135deg, #3858e9 0 40%, #fff 40% 100%);
+}
+
+.cresume-skin-card--classic .cresume-skin-swatch {
+	background: #fff;
+	border-bottom: 3px solid #1e1e1e;
+	font-family: Georgia, serif;
+}
+
+.cresume-skin-card--mono .cresume-skin-swatch {
+	background: #1d2330;
+	box-shadow: inset 0 0 0 2px #3858e9;
+	border-radius: 2px;
+}
+
+/* Shadow chips */
+
+.cresume-chips {
+	display: flex;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.cresume-chip-radio {
+	position: relative;
+}
+
+.cresume-chip-radio input {
+	position: absolute;
+	opacity: 0;
+}
+
+.cresume-chip-radio span {
+	display: inline-block;
+	padding: 5px 14px;
+	border: 1px solid #c3c4c7;
+	border-radius: 999px;
+	cursor: pointer;
+	font-size: 13px;
+}
+
+.cresume-chip-radio:has( input:checked ) span {
+	border-color: #3858e9;
+	background: #3858e9;
+	color: #fff;
+}
+
+/* Sortable sections */
+
+.cresume-sections-sortable {
+	margin: 8px 0 0;
+	max-width: 420px;
+}
+
+.cresume-sortable-item {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 8px 12px;
+	margin-bottom: 4px;
+	background: #f6f7f7;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+}
+
+.cresume-sortable-item label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	cursor: default;
+}
+
+.cresume-drag {
+	cursor: grab;
+	color: #a7aaad;
+	font-size: 16px;
+	line-height: 1;
+}
+
+.cresume-sortable-item.ui-sortable-helper {
+	box-shadow: 0 4px 12px rgba(16, 24, 40, 0.15);
+}
+
+/* Section options — two side-by-side cards that use the panel width */
+
+.cresume-optcols {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 16px;
+	margin-top: 6px;
+}
+
+@media (max-width: 782px) {
+	.cresume-optcols {
+		grid-template-columns: 1fr;
+	}
+}
+
+.cresume-field--group {
+	margin: 0 0 18px;
+	padding: 12px 16px 14px;
+	border: 1px solid #dcdcde;
+	border-radius: 8px;
+	background: #fff;
+}
+
+/* Inside the two-column section options / advanced rows, the grid gap spaces
+   them instead of a bottom margin. */
+.cresume-optcols .cresume-field--group {
+	margin-bottom: 0;
+}
+
+.cresume-field--group legend {
+	font-weight: 600;
+	padding: 0 6px;
+	margin-left: -6px;
+}
+
+.cresume-optrow {
+	display: flex;
+	flex-direction: column;
+	gap: 7px;
+	margin-bottom: 12px;
+}
+
+.cresume-optrow .cresume-inline {
+	margin: 0;
+}
+
+.cresume-inline-field {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding-top: 10px;
+	border-top: 1px solid #f0f0f1;
+}
+
+/* Grid item counts: an aligned row of small number fields with a caption. */
+.cresume-countgrid {
+	display: flex;
+	gap: 16px;
+	flex-wrap: wrap;
+}
+
+.cresume-count {
+	display: flex;
+	flex-direction: column;
+	gap: 5px;
+}
+
+.cresume-count label {
+	font-size: 12px;
+	color: #646970;
+}
+
+.cresume-count input[type="number"] {
+	width: 68px;
+}
+
+/* GitHub token row */
+.cresume-token-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.cresume-token-status.is-ok {
+	color: #007017;
+	font-weight: 600;
+}
+
+.cresume-token-status.is-fail {
+	color: #b32d2e;
+	font-weight: 600;
+}
+
+/* Probe results (inside the identity card, right under the Check button) */
+.cresume-probe {
+	margin-top: 16px;
+	padding-top: 16px;
+	border-top: 1px solid #f0f0f1;
+}
+
+.cresume-probe h3 {
+	margin: 0 0 10px;
+}
+
+.cresume-success {
+	margin-top: 14px;
+	padding: 14px 16px;
+	border-radius: 8px;
+	background: #edfaef;
+	box-shadow: inset 0 0 0 1px #b8e6c1;
+}
+
+.cresume-success__title {
+	margin: 0 0 8px;
+	font-size: 15px;
+	font-weight: 600;
+}
+
+/* The final Save row sits under the display card, full width and prominent. */
+.cresume-actions--save {
+	margin-top: 8px;
+	padding-top: 14px;
+	border-top: 1px solid #dcdcde;
+}

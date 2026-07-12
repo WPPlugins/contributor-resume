@@ -1,0 +1,14 @@
+Contributor Résumé — Full changelog
+
+For each release, see the entries below. The latest version is always at the top.
+The current release notes also live in readme.txt under "== Changelog ==".
+
+= 1.0.0 =
+* Initial release.
+* One configurable "Contributor Résumé" block and a matching shortcode, with up to 15 sections.
+* Data from official WordPress.org sources and the public GitHub API, cached locally with zero front-end HTTP requests (stale-while-revalidate).
+* Three skins (Modern, Classic, Mono), light/dark/auto, accent color, radius, shadow, columns, compact layout.
+* Animated count-up statistics that respect the visitor's reduced-motion preference.
+* Per-section options, drag-to-reorder, and a live preview with desktop/mobile views in the settings.
+* A "Data sources" panel in the settings, with per-source status, age and one-click re-check.
+* Photo lightbox, theme-overridable templates, WP-CLI commands and full internationalization.
