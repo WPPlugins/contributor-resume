@@ -4,7 +4,7 @@ Tags: contributor, resume, cv, profile, curriculum
 Requires at least: 6.2
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -55,7 +55,7 @@ A well-structured, always-current contributor page is proof of your work — for
 == Installation ==
 
 1. Install and activate the plugin.
-2. Go to Settings → Contributor Résumé.
+2. Open Contributor Résumé from the account menu in the toolbar (top right), or from the Settings link next to the plugin on the Plugins screen.
 3. Type your WordPress.org username (and, optionally, your GitHub username) and press "Check & build my résumé".
 4. Press "Create my résumé page", or add the "Contributor Résumé" block (or the `[contributor_resume]` shortcode) to any page.
 
@@ -132,6 +132,17 @@ Reads your public GitHub profile and your most-starred public repositories.
 
 == Changelog ==
 
+= 1.0.1 =
+* Improved: The "Mono" style is now a stripped-down ASCII / terminal look — square hairline boxes, ASCII meters and markers — not just a monospace font.
+* Improved: More logical default section order — Bio, Time commitment and Work now sit right after the profile hero.
+* Improved: WordPress releases and Core credits now share a row (two columns) by default, since both are compact — less vertical space.
+* Improved: The settings screen now lives in the toolbar account menu, with a Settings link on the Plugins screen and a "Go to settings" button in onboarding.
+* Improved: New "Résumé page" section in the settings to pick or create the page that shows your résumé.
+* Improved: The settings live preview now renders at a realistic desktop width and scales to fit, so it matches what a full-width page will show.
+* Fix: Dark mode was unreadable on themes without a dark mode — the résumé no longer turns near-white on a light background. The default is now "Always light", and dark mode paints its own dark panel.
+* Fix: The compact layout now tightens the whole résumé instead of hiding the plugin and theme card text.
+* Fix: Even spacing between the settings boxes (some were nearly touching), a GitHub username placeholder, and a stray heading number removed.
+
 = 1.0.0 =
 * Initial release.
 * One configurable "Contributor Résumé" block and a matching shortcode, with up to 15 sections.
@@ -144,8 +155,8 @@ Reads your public GitHub profile and your most-starred public repositories.
 
 == Upgrade Notice ==
 
-= 1.0.0 =
-First public release.
+= 1.0.1 =
+Fixes unreadable dark-mode text on light themes and a compact layout that hid content. Settings moved to the toolbar account menu, with a new résumé-page picker.
 
 == Support ==
 

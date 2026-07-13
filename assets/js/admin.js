@@ -161,9 +161,73 @@
 			} );
 		} );
 
+		// Create a résumé page from the settings picker (selects it in place).
+		$( '#cresume-create-page-2' ).on( 'click', function () {
+			var $button = $( this );
+			var original = $button.text();
+			$button.prop( 'disabled', true ).text( cresumeAdmin.i18n.creating );
+
+			$.post( cresumeAdmin.ajaxUrl, {
+				action: 'cresume_create_page',
+				nonce: cresumeAdmin.nonce
+			} ).done( function ( response ) {
+				if ( response && response.success && response.data && response.data.page_id ) {
+					var $select = $( '#cresume-page-id' );
+					if ( ! $select.find( 'option[value="' + response.data.page_id + '"]' ).length ) {
+						$select.append( $( '<option></option>' ).attr( 'value', response.data.page_id ).text( response.data.title ) );
+					}
+					$select.val( String( response.data.page_id ) );
+					$( '#cresume-page-edit' ).attr( 'href', response.data.edit_url );
+					$( '#cresume-page-links' ).prop( 'hidden', false );
+					window.alert( cresumeAdmin.i18n.pageCreated );
+				} else {
+					window.alert( ( response && response.data && response.data.message ) || cresumeAdmin.i18n.genericFail );
+				}
+			} ).fail( function () {
+				window.alert( cresumeAdmin.i18n.genericFail );
+			} ).always( function () {
+				$button.prop( 'disabled', false ).text( original );
+			} );
+		} );
+
 		// ---- Live preview + sortable (Display panel) --------------------
 
 		var previewTimer = null;
+
+		// The résumé adapts to its container width (container queries), so a
+		// narrow preview panel would show a different column layout than a real
+		// page. In "desktop" mode we render it at a realistic page width (760px)
+		// and scale it down to fit the panel, so the preview matches the front end.
+		function fitPreview() {
+			var frame = document.getElementById( 'cresume-preview-frame' );
+			var preview = document.getElementById( 'cresume-preview' );
+			if ( ! frame || ! preview ) {
+				return;
+			}
+
+			if ( 'desktop' !== frame.getAttribute( 'data-viewport' ) ) {
+				preview.style.width = '';
+				preview.style.transform = '';
+				frame.style.height = '';
+				return;
+			}
+
+			var target = 760;
+			var avail = frame.clientWidth;
+
+			if ( ! avail || avail >= target ) {
+				// The panel is already wide enough: render at natural width.
+				preview.style.width = '';
+				preview.style.transform = 'none';
+				frame.style.height = '';
+				return;
+			}
+
+			var scale = avail / target;
+			preview.style.width = target + 'px';
+			preview.style.transform = 'scale(' + scale + ')';
+			frame.style.height = Math.ceil( preview.scrollHeight * scale ) + 'px';
+		}
 
 		function refreshPreview() {
 			var $preview = $( '#cresume-preview' );
@@ -180,9 +244,12 @@
 			$.post( cresumeAdmin.ajaxUrl, payload ).done( function ( response ) {
 				if ( response && response.success && response.data ) {
 					$preview.html( response.data.html );
+					// Re-fit once thumbnails load (they change the height).
+					$preview.find( 'img' ).one( 'load', fitPreview );
 				}
 			} ).always( function () {
 				$preview.removeClass( 'is-loading' );
+				fitPreview();
 			} );
 		}
 
@@ -214,6 +281,14 @@
 				$( '.cresume-viewport-toggle button' ).removeClass( 'is-active' ).attr( 'aria-pressed', 'false' );
 				$( this ).addClass( 'is-active' ).attr( 'aria-pressed', 'true' );
 				$( '#cresume-preview-frame' ).attr( 'data-viewport', viewport );
+				fitPreview();
+			} );
+
+			// Keep the scaled desktop preview fitting when the window resizes.
+			var fitTimer = null;
+			$( window ).on( 'resize', function () {
+				clearTimeout( fitTimer );
+				fitTimer = setTimeout( fitPreview, 150 );
 			} );
 
 			// Sortable sections: keep the hidden order field in sync.

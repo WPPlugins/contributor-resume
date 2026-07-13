@@ -83,7 +83,7 @@ class Cresume_Plugin {
 
 		delete_transient( 'cresume_activation_redirect' );
 
-		$url = admin_url( 'options-general.php?page=contributor-resume' );
+		$url = Cresume_Settings::page_url();
 		?>
 		<div class="notice notice-info is-dismissible">
 			<p>

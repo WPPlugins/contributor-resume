@@ -28,7 +28,7 @@ if ( empty( $data['periods'] ) ) {
 				</span>
 				<span class="cvr-impact__unit"><?php esc_html_e( 'contributions', 'contributor-resume' ); ?></span>
 
-				<?php if ( isset( $cresume_period['score'] ) && empty( $config['compact'] ) ) : ?>
+				<?php if ( isset( $cresume_period['score'] ) ) : ?>
 					<span class="cvr-impact__score">
 						<?php
 						printf(

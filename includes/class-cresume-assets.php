@@ -162,6 +162,7 @@ class Cresume_Assets {
 					'copied'      => __( 'Copied!', 'contributor-resume' ),
 					'genericFail' => __( 'Something went wrong. Try again.', 'contributor-resume' ),
 					'needUser'    => __( 'Type your WordPress.org username first.', 'contributor-resume' ),
+					'pageCreated' => __( 'Draft page created. Save your settings to keep it selected.', 'contributor-resume' ),
 				),
 			)
 		);

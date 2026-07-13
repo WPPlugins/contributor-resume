@@ -43,7 +43,7 @@ class Cresume_Settings {
 			'use_theme_accent' => true,
 			'radius'           => '14',
 			'shadow'           => 'subtle',
-			'dark_mode'        => 'auto',
+			'dark_mode'        => 'light',
 			'columns'          => 3,
 			'compact'          => false,
 			'animate_counters' => true,
@@ -68,6 +68,7 @@ class Cresume_Settings {
 			'section_opts'     => self::default_section_opts(),
 			'cache_ttls'       => array(),
 			'keep_on_uninstall' => false,
+			'resume_page_id'   => 0,
 		);
 	}
 
@@ -188,10 +189,27 @@ class Cresume_Settings {
 	public function init() {
 		add_action( 'admin_menu', array( $this, 'add_menu' ) );
 		add_action( 'admin_init', array( $this, 'register_setting' ) );
+		add_action( 'admin_bar_menu', array( $this, 'admin_bar_menu' ), 80 );
+		add_filter( 'plugin_action_links_' . plugin_basename( CRESUME_FILE ), array( $this, 'action_links' ) );
 	}
 
 	/**
-	 * Add the settings page.
+	 * URL of the settings screen. It stays under options-general.php for a
+	 * stable URL and hook, even though it is hidden from the Settings menu.
+	 *
+	 * @return string
+	 */
+	public static function page_url() {
+		return admin_url( 'options-general.php?page=' . self::PAGE );
+	}
+
+	/**
+	 * Register the settings page, then hide it from the Settings submenu.
+	 *
+	 * The page stays registered (reachable at the same URL, same
+	 * `settings_page_contributor-resume` hook the admin assets rely on) but no
+	 * longer clutters the Settings menu: it now lives in the admin-bar account
+	 * menu, with a Settings link on the Plugins row as a second entry point.
 	 */
 	public function add_menu() {
 		add_options_page(
@@ -201,6 +219,56 @@ class Cresume_Settings {
 			self::PAGE,
 			array( $this, 'render_page' )
 		);
+
+		remove_submenu_page( 'options-general.php', self::PAGE );
+	}
+
+	/**
+	 * Add the settings link to the admin-bar account menu (profile flyout),
+	 * just above Log Out. Admins only.
+	 *
+	 * @param WP_Admin_Bar $wp_admin_bar Admin bar instance.
+	 */
+	public function admin_bar_menu( $wp_admin_bar ) {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		// Grab Log Out so we can keep it last: nodes render in insertion order
+		// within a group, and re-adding a node appends it to the end.
+		$logout = $wp_admin_bar->get_node( 'logout' );
+
+		$wp_admin_bar->add_node(
+			array(
+				'id'     => 'cresume-settings',
+				'parent' => 'user-actions',
+				'title'  => __( 'Contributor Résumé', 'contributor-resume' ),
+				'href'   => self::page_url(),
+			)
+		);
+
+		if ( $logout ) {
+			$wp_admin_bar->remove_node( 'logout' );
+			$wp_admin_bar->add_node( (array) $logout );
+		}
+	}
+
+	/**
+	 * Add a Settings link to the plugin row on the Plugins screen.
+	 *
+	 * @param array $links Existing action links.
+	 * @return array
+	 */
+	public function action_links( $links ) {
+		$settings_link = sprintf(
+			'<a href="%s">%s</a>',
+			esc_url( self::page_url() ),
+			esc_html__( 'Settings', 'contributor-resume' )
+		);
+
+		array_unshift( $links, $settings_link );
+
+		return $links;
 	}
 
 	/**
@@ -240,6 +308,22 @@ class Cresume_Settings {
 		}
 
 		$sanitized['keep_on_uninstall'] = ! empty( $input['keep_on_uninstall'] );
+
+		if ( isset( $input['resume_page_id'] ) ) {
+			$page_id                     = absint( $input['resume_page_id'] );
+			$sanitized['resume_page_id'] = ( $page_id && 'page' === get_post_type( $page_id ) ) ? $page_id : 0;
+
+			// Selecting a page should actually make it show the résumé: if the
+			// chosen page has neither the block nor the shortcode, append the
+			// shortcode to it (never replaces existing content).
+			if (
+				! self::$suppress_side_effects
+				&& $sanitized['resume_page_id']
+				&& $sanitized['resume_page_id'] !== (int) $current['resume_page_id']
+			) {
+				self::ensure_shortcode_on_page( $sanitized['resume_page_id'] );
+			}
+		}
 
 		if ( isset( $input['skin'] ) && in_array( $input['skin'], array( 'modern', 'classic', 'mono' ), true ) ) {
 			$sanitized['skin'] = $input['skin'];
@@ -337,6 +421,40 @@ class Cresume_Settings {
 	}
 
 	/**
+	 * Make sure the chosen résumé page actually renders the résumé: if it has
+	 * neither the block nor the shortcode, append the shortcode to its content.
+	 * Never replaces existing content; skips if the user cannot edit the page.
+	 *
+	 * @param int $page_id Selected page ID.
+	 */
+	private static function ensure_shortcode_on_page( $page_id ) {
+		if ( ! current_user_can( 'edit_post', $page_id ) ) {
+			return;
+		}
+
+		$page = get_post( $page_id );
+
+		if ( ! $page || 'page' !== $page->post_type ) {
+			return;
+		}
+
+		if ( has_block( 'contributor-resume/resume', $page ) || has_shortcode( $page->post_content, 'contributor_resume' ) ) {
+			return;
+		}
+
+		$content = '' !== trim( $page->post_content )
+			? $page->post_content . "\n\n[contributor_resume]"
+			: '[contributor_resume]';
+
+		wp_update_post(
+			array(
+				'ID'           => $page_id,
+				'post_content' => $content,
+			)
+		);
+	}
+
+	/**
 	 * Render the settings screen (Phase 1: onboarding-first single view).
 	 */
 	public function render_page() {
@@ -363,7 +481,7 @@ class Cresume_Settings {
 						<?php settings_fields( 'cresume_options' ); ?>
 
 						<div class="cresume-card">
-							<h2><?php esc_html_e( '1. Who are you?', 'contributor-resume' ); ?></h2>
+							<h2><?php esc_html_e( 'Who are you?', 'contributor-resume' ); ?></h2>
 
 							<table class="form-table" role="presentation">
 								<tr>
@@ -388,7 +506,7 @@ class Cresume_Settings {
 										<input type="text" id="cresume-github"
 											name="<?php echo esc_attr( self::OPTION ); ?>[github_username]"
 											value="<?php echo esc_attr( $settings['github_username'] ); ?>"
-											class="regular-text" autocomplete="off" />
+											class="regular-text" placeholder="fernandotellado" autocomplete="off" />
 										<p class="description">
 											<?php esc_html_e( 'Adds your open source work. No token needed.', 'contributor-resume' ); ?>
 										</p>
@@ -415,6 +533,9 @@ class Cresume_Settings {
 										<button type="button" class="button" id="cresume-copy-shortcode" data-shortcode="[contributor_resume]">
 											<?php esc_html_e( 'Copy shortcode', 'contributor-resume' ); ?>
 										</button>
+										<a class="button" href="<?php echo esc_url( self::page_url() ); ?>">
+											<?php esc_html_e( 'Go to settings', 'contributor-resume' ); ?>
+										</a>
 									</p>
 									<p class="description">
 										<?php esc_html_e( 'Or just add the "Contributor Résumé" block to any page.', 'contributor-resume' ); ?>
@@ -424,6 +545,10 @@ class Cresume_Settings {
 						</div>
 
 						<?php if ( $configured ) : ?>
+							<?php $this->render_sources_table( $settings ); ?>
+
+							<?php $this->render_page_card( $settings ); ?>
+
 							<div class="cresume-card">
 								<?php $this->render_display_panel( $settings ); ?>
 
@@ -433,10 +558,6 @@ class Cresume_Settings {
 							</div>
 						<?php endif; ?>
 					</form>
-
-					<?php if ( $configured ) : ?>
-						<?php $this->render_sources_table( $settings ); ?>
-					<?php endif; ?>
 
 				</div>
 
@@ -686,6 +807,60 @@ class Cresume_Settings {
 					</p>
 				</fieldset>
 			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render the résumé-page picker: choose an existing page or create a new one.
+	 *
+	 * @param array $settings Current settings.
+	 */
+	private function render_page_card( $settings ) {
+		$page_id = (int) $settings['resume_page_id'];
+		?>
+		<div class="cresume-card">
+			<h2><?php esc_html_e( 'Résumé page', 'contributor-resume' ); ?></h2>
+			<p class="description">
+				<?php esc_html_e( 'Choose the page that shows your résumé, or create a new one. If the page does not already include the résumé, the [contributor_resume] shortcode is added to it (below any existing content) when you save.', 'contributor-resume' ); ?>
+			</p>
+			<p class="cresume-page-row">
+				<?php
+				// wp_dropdown_pages() output is core-generated; echo=0 + wp_kses
+				// keeps Plugin Check's escaping sniff happy (same as EUWC).
+				echo wp_kses(
+					wp_dropdown_pages(
+						array(
+							'name'              => self::OPTION . '[resume_page_id]',
+							'id'                => 'cresume-page-id',
+							'selected'          => $page_id,
+							'show_option_none'  => __( '&mdash; Select a page &mdash;', 'contributor-resume' ),
+							'option_none_value' => '0',
+							'post_status'       => array( 'publish', 'draft', 'pending', 'private' ),
+							'echo'              => 0,
+						)
+					),
+					array(
+						'select' => array(
+							'name' => true,
+							'id'   => true,
+						),
+						'option' => array(
+							'value'    => true,
+							'selected' => true,
+						),
+					)
+				);
+				?>
+				<button type="button" class="button" id="cresume-create-page-2">
+					<?php esc_html_e( 'Create a new résumé page', 'contributor-resume' ); ?>
+				</button>
+			</p>
+			<p class="cresume-page-links" id="cresume-page-links"<?php echo $page_id ? '' : ' hidden'; ?>>
+				<a href="<?php echo esc_url( (string) get_edit_post_link( $page_id ) ); ?>" id="cresume-page-edit"><?php esc_html_e( 'Edit page', 'contributor-resume' ); ?></a>
+				<span aria-hidden="true">·</span>
+				<a href="<?php echo esc_url( (string) get_permalink( $page_id ) ); ?>" id="cresume-page-view" target="_blank" rel="noopener"><?php esc_html_e( 'View page', 'contributor-resume' ); ?></a>
+			</p>
 		</div>
 		<?php
 	}

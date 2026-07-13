@@ -194,6 +194,8 @@ class Cresume_Ajax {
 
 		wp_send_json_success(
 			array(
+				'page_id'  => $page_id,
+				'title'    => get_the_title( $page_id ),
 				'edit_url' => get_edit_post_link( $page_id, 'raw' ),
 			)
 		);

@@ -39,7 +39,7 @@ $cresume_items = $cresume_count > 0 ? array_slice( $data['items'], 0, $cresume_c
 					</h4>
 				</div>
 
-				<?php if ( ! empty( $cresume_plugin['excerpt'] ) && empty( $config['compact'] ) ) : ?>
+				<?php if ( ! empty( $cresume_plugin['excerpt'] ) ) : ?>
 					<p class="cvr-card__excerpt"><?php echo esc_html( $cresume_plugin['excerpt'] ); ?></p>
 				<?php endif; ?>
 

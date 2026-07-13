@@ -73,19 +73,19 @@ class Cresume_Snapshot {
 	public static function section_order() {
 		return array(
 			'hero',
+			'bio',
+			'time',
+			'job',
 			'impact',
-			'activity',
 			'team_focus',
+			'activity',
 			'releases',
+			'credits',
 			'plugins',
 			'themes',
-			'photos',
 			'translations',
 			'forums',
-			'credits',
-			'time',
-			'bio',
-			'job',
+			'photos',
 			'github',
 		);
 	}

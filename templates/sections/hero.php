@@ -39,7 +39,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 		</p>
 	</div>
 
-	<?php if ( ! empty( $data['badges'] ) && empty( $config['compact'] ) ) : ?>
+	<?php if ( ! empty( $data['badges'] ) ) : ?>
 		<ul class="cvr-hero__badges">
 			<?php foreach ( $data['badges'] as $cresume_badge ) : ?>
 				<li class="cvr-badge cvr-badge--<?php echo esc_attr( $cresume_badge['type'] ); ?>"

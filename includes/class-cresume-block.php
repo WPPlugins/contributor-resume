@@ -50,10 +50,10 @@ class Cresume_Block {
 					sprintf(
 						wp_kses(
 							/* translators: %s: settings page URL */
-							__( 'Set your WordPress.org username in <a href="%s">Settings &rarr; Contributor Résumé</a> or in the block sidebar.', 'contributor-resume' ),
+							__( 'Set your WordPress.org username in the <a href="%s">Contributor Résumé settings</a> or in the block sidebar.', 'contributor-resume' ),
 							array( 'a' => array( 'href' => array() ) )
 						),
-						esc_url( admin_url( 'options-general.php?page=contributor-resume' ) )
+						esc_url( Cresume_Settings::page_url() )
 					) .
 					'</p></div>';
 			}

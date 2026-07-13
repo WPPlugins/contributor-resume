@@ -26,8 +26,8 @@
 	container-type: inline-size;
 	background: var(--cvr-bg);
 	color: var(--cvr-text);
-	display: flex;
-	flex-direction: column;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: var(--cvr-gap);
 	font-size: 15px;
 	line-height: 1.55;
@@ -40,30 +40,60 @@
 	box-sizing: border-box;
 }
 
+/* Sections stack full-width by default. The two compact chip sections
+   (WordPress releases + Core credits) share a row when they sit next to each
+   other, to save vertical space. A lone one, or a reordered pair, stays full
+   width thanks to :has(). */
+.cvr-resume > * {
+	grid-column: 1 / -1;
+	min-width: 0;
+}
+
+.cvr-resume > .cvr-releases:has( + .cvr-credits ),
+.cvr-resume > .cvr-releases:has( + .cvr-credits ) + .cvr-credits {
+	grid-column: span 1;
+}
+
+@container (max-width: 560px) {
+	.cvr-resume > .cvr-releases,
+	.cvr-resume > .cvr-credits {
+		grid-column: 1 / -1;
+	}
+}
+
 /* Shadow presets (applied to cards/surfaces) */
 .cvr-shadow-none    { --cvr-shadow: none; }
 .cvr-shadow-subtle  { --cvr-shadow: 0 1px 2px rgba(16, 24, 40, 0.06); }
 .cvr-shadow-medium  { --cvr-shadow: 0 2px 8px rgba(16, 24, 40, 0.1); }
 .cvr-shadow-strong  { --cvr-shadow: 0 8px 24px rgba(16, 24, 40, 0.16); }
 
-/* Dark tokens */
+/* Dark tokens.
+   Dark mode is self-contained: it paints its OWN dark background (not
+   transparent) and adds padding, so the near-white text always sits on a dark
+   surface the plugin controls. Without this, "auto" on the many themes that
+   have no dark mode put light text on the theme's light background — invisible.
+   The default mode is now "light" (see settings); "auto"/"dark" opt in. */
 .cvr-dark {
-	--cvr-bg: transparent;
+	--cvr-bg: #12151d;
 	--cvr-surface: #1d2330;
-	--cvr-text: #e6e9f0;
-	--cvr-muted: #98a2b3;
+	--cvr-text: #e9ecf3;
+	--cvr-muted: #aeb6c6;
 	--cvr-border: #323b4d;
 	--cvr-shadow: none;
+	padding: clamp(20px, 3vw, 32px);
+	border-radius: var(--cvr-radius);
 }
 
 @media (prefers-color-scheme: dark) {
 	.cvr-auto {
-		--cvr-bg: transparent;
+		--cvr-bg: #12151d;
 		--cvr-surface: #1d2330;
-		--cvr-text: #e6e9f0;
-		--cvr-muted: #98a2b3;
+		--cvr-text: #e9ecf3;
+		--cvr-muted: #aeb6c6;
 		--cvr-border: #323b4d;
 		--cvr-shadow: none;
+		padding: clamp(20px, 3vw, 32px);
+		border-radius: var(--cvr-radius);
 	}
 }
 
@@ -105,43 +135,155 @@
 	border-radius: 3px;
 }
 
-/* Mono: developer/terminal feel. Monospace, square, thrives in dark mode. */
+/* Mono: a stripped-down ASCII / terminal look. Everything square and flat
+   (no radius, no fills, no shadows), hairline monochrome rules, and the
+   graphical widgets (team meters, timeline dots, forum icons, badges, chips)
+   rebuilt from ASCII / box characters. The accent is the single terminal
+   colour, used only for markers and figures. */
 .cvr-skin-mono {
-	--cvr-radius: 2px;
+	--cvr-radius: 0;
+	--cvr-surface: transparent;
+	--cvr-shadow: none;
 	--cvr-heading-font: "SFMono-Regular", ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
 	font-family: var(--cvr-heading-font);
 	font-size: 14px;
 }
 
+/* Command prompt before the name; square avatar with a hairline frame. */
+.cvr-skin-mono .cvr-hero__name::before {
+	content: "> ";
+	color: var(--cvr-accent);
+}
+
+.cvr-skin-mono .cvr-hero__avatar img {
+	border-radius: 0;
+	box-shadow: none;
+	border: 1px solid var(--cvr-border);
+}
+
+/* "# section" headers with a hairline underline. */
 .cvr-skin-mono .cvr-section__title {
 	text-transform: none;
 	letter-spacing: 0;
+	color: var(--cvr-text);
+	padding-bottom: 6px;
+	border-bottom: 1px solid var(--cvr-border);
 }
 
 .cvr-skin-mono .cvr-section__title::before {
 	content: "# ";
 	color: var(--cvr-accent);
-	opacity: 0.7;
+	font-weight: 700;
 }
 
+.cvr-skin-mono .cvr-section__count::before {
+	content: "// ";
+	opacity: 0.55;
+}
+
+/* Boxes are hairline outlines: no fill, no radius, no shadow, no hover lift. */
 .cvr-skin-mono .cvr-card,
-.cvr-skin-mono .cvr-impact__tile {
+.cvr-skin-mono .cvr-impact__tile,
+.cvr-skin-mono .cvr-forums__card,
+.cvr-skin-mono .cvr-github__repo a {
 	box-shadow: none;
-}
-
-.cvr-skin-mono .cvr-badge,
-.cvr-skin-mono .cvr-releases__chip,
-.cvr-skin-mono .cvr-credits__chip {
-	border-radius: 2px;
-}
-
-.cvr-skin-mono .cvr-badge::before {
+	border: 1px solid var(--cvr-border);
 	border-radius: 0;
 }
 
-.cvr-skin-mono .cvr-hero__avatar img {
-	border-radius: 4px;
-	box-shadow: 0 0 0 2px var(--cvr-accent);
+.cvr-skin-mono .cvr-card:hover {
+	transform: none;
+}
+
+.cvr-skin-mono .cvr-card__icon,
+.cvr-skin-mono .cvr-github__avatar {
+	border-radius: 0;
+	border: 1px solid var(--cvr-border);
+}
+
+.cvr-skin-mono .cvr-photos__item {
+	border-radius: 0;
+}
+
+/* Badges → #tags, version chips → [tokens]. Square, hairline, no dot. */
+.cvr-skin-mono .cvr-badge,
+.cvr-skin-mono .cvr-releases__chip,
+.cvr-skin-mono .cvr-credits__chip {
+	border-radius: 0;
+}
+
+.cvr-skin-mono .cvr-releases__chip {
+	border-color: var(--cvr-border);
+	color: var(--cvr-text);
+}
+
+.cvr-skin-mono .cvr-badge::before {
+	content: "#";
+	width: auto;
+	height: auto;
+	border-radius: 0;
+	background: none;
+	color: var(--cvr-accent);
+	font-weight: 700;
+}
+
+.cvr-skin-mono .cvr-releases__chip::before,
+.cvr-skin-mono .cvr-credits__chip::before {
+	content: "[";
+	opacity: 0.55;
+}
+
+.cvr-skin-mono .cvr-releases__chip::after,
+.cvr-skin-mono .cvr-credits__chip::after {
+	content: "]";
+	opacity: 0.55;
+}
+
+/* Team focus: a bracketed ASCII meter instead of a rounded bar. */
+.cvr-skin-mono .cvr-teams__bar {
+	height: 14px;
+	border-radius: 0;
+	background: none;
+	border: 1px solid var(--cvr-border);
+	padding: 2px;
+}
+
+.cvr-skin-mono .cvr-teams__fill {
+	border-radius: 0;
+	opacity: 1;
+	background: repeating-linear-gradient( 90deg, var(--cvr-accent) 0 5px, transparent 5px 8px );
+}
+
+/* Recent activity: square markers on a dashed rule. */
+.cvr-skin-mono .cvr-activity__timeline::before {
+	width: 1px;
+	background: repeating-linear-gradient( var(--cvr-border) 0 3px, transparent 3px 6px );
+}
+
+.cvr-resume.cvr-skin-mono .cvr-activity__dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 0;
+	background: var(--cvr-accent);
+	box-shadow: none;
+}
+
+/* Support forums: drop the drawn icon for a terminal cursor. */
+.cvr-skin-mono .cvr-forums__icon {
+	width: auto;
+	height: auto;
+	background: none;
+	border-radius: 0;
+	color: var(--cvr-accent);
+}
+
+.cvr-skin-mono .cvr-forums__icon svg {
+	display: none;
+}
+
+.cvr-skin-mono .cvr-forums__icon::before {
+	content: ">_";
+	font-weight: 700;
 }
 
 /* ==========================================================================
@@ -476,22 +618,108 @@
    Compact mode
    ========================================================================== */
 
+/* Compact = a genuinely dense résumé. Much smaller type, tighter line-height
+   and spacing, and smaller figures and thumbnails across EVERY section. Hides
+   nothing (the excerpt keeps its two lines, same as normal) — it just packs a
+   lot more into the same height. */
 .cvr-compact {
-	--cvr-gap: 14px;
-	font-size: 14px;
+	--cvr-gap: 8px;
+	font-size: 12.5px;
+	line-height: 1.4;
+}
+
+.cvr-compact .cvr-section__title {
+	margin-bottom: 5px;
+	font-size: 0.72rem;
+}
+
+.cvr-compact .cvr-hero {
+	gap: 1px 14px;
 }
 
 .cvr-compact .cvr-hero__avatar img {
-	width: 64px;
-	height: 64px;
+	width: 52px;
+	height: 52px;
+}
+
+.cvr-compact .cvr-hero__name {
+	font-size: clamp(1.1rem, 3cqi, 1.35rem);
+}
+
+.cvr-compact .cvr-hero__job,
+.cvr-compact .cvr-hero__meta {
+	margin-top: 1px;
+}
+
+.cvr-compact .cvr-hero__badges {
+	gap: 4px;
+	margin-top: 6px;
+}
+
+.cvr-compact .cvr-badge {
+	padding: 2px 7px;
+	font-size: 0.7rem;
+}
+
+.cvr-compact .cvr-impact__tiles {
+	gap: 6px;
+}
+
+.cvr-compact .cvr-impact__tile {
+	padding: 7px 9px;
 }
 
 .cvr-compact .cvr-impact__number {
-	font-size: 1.6rem;
+	font-size: 1.3rem;
 }
 
-.cvr-compact .cvr-card__excerpt {
-	display: none;
+.cvr-compact .cvr-grid {
+	gap: 6px;
+}
+
+.cvr-compact .cvr-card {
+	padding: 9px 10px;
+	gap: 4px;
+}
+
+.cvr-compact .cvr-card__icon {
+	width: 30px;
+	height: 30px;
+}
+
+.cvr-compact .cvr-card__title {
+	font-size: 0.9rem;
+}
+
+.cvr-compact .cvr-teams__list {
+	gap: 4px;
+}
+
+.cvr-compact .cvr-forums__cards {
+	gap: 6px;
+}
+
+.cvr-compact .cvr-forums__card {
+	padding: 8px 10px;
+}
+
+.cvr-compact .cvr-forums__num,
+.cvr-compact .cvr-translations__stat b,
+.cvr-compact .cvr-time__headline b {
+	font-size: 1.25rem;
+}
+
+.cvr-compact .cvr-github__avatar {
+	width: 38px;
+	height: 38px;
+}
+
+.cvr-compact .cvr-activity__item {
+	padding-bottom: 9px;
+}
+
+.cvr-compact .cvr-photos__grid {
+	gap: 5px;
 }
 
 /* ==========================================================================
@@ -534,6 +762,11 @@
 		.cvr-grid,
 		.cvr-impact__tiles {
 			grid-template-columns: 1fr;
+		}
+
+		.cvr-resume > .cvr-releases,
+		.cvr-resume > .cvr-credits {
+			grid-column: 1 / -1;
 		}
 	}
 }
