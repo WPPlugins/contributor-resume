@@ -32,7 +32,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	</div>
 
 	<?php if ( ! empty( $data['url'] ) ) : ?>
-		<a class="cvr-forums__link" href="<?php echo esc_url( $data['url'] ); ?>" target="_blank" rel="noopener noreferrer">
+		<a class="cvr-forums__link" href="<?php echo esc_url( $data['url'] ); ?>" target="_blank" rel="nofollow noopener noreferrer">
 			<?php esc_html_e( 'View forum profile', 'contributor-resume' ); ?> &rarr;
 		</a>
 	<?php endif; ?>

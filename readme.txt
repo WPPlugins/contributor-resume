@@ -4,7 +4,7 @@ Tags: contributor, resume, cv, profile, curriculum
 Requires at least: 6.2
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.1.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -18,20 +18,23 @@ Type your WordPress.org username, check what we find, and publish your résumé 
 
 **One block, everything about you**
 
-A single "Contributor Résumé" block (plus a `[contributor_resume]` shortcode) composes up to fifteen sections, each one you can turn on or off:
+A single "Contributor Résumé" block (plus a `[contributor_resume]` shortcode) composes up to eighteen sections, each one you can turn on or off:
 
-* Profile hero with avatar and real wordpress.org badges
+* Profile hero with avatar, real wordpress.org badges and your profile links (website, GitHub, Slack)
 * Recent impact (contributions over 30 days, 90 days and 12 months)
 * Recent activity timeline
+* Events: the WordCamps and meetups you spoke at, organized or attended, with your role
 * Team focus (your share across Polyglots, Support, Core, Meta…)
+* Community: the teams you belong to and the languages you speak
 * WordPress releases you were credited in
 * Plugins and themes you published, with stats
+* Favorite plugins and themes you starred on WordPress.org
 * Photos from the WordPress Photo Directory (with a lightbox)
 * Translations (locales, roles and project counts)
 * Support forum activity
 * Core credits by version
 * Time commitment (hours per week)
-* Bio and work history
+* Bio, WordPress origin story and work history
 * GitHub profile and top repositories (no token required)
 
 **Fast by design: zero HTTP requests on the front end**
@@ -107,7 +110,7 @@ Contributor Résumé builds your résumé from your own public contribution data
 
 **WordPress.org** (operated by the WordPress Foundation)
 
-Reads your public contributor data to build the résumé: your profile page (name, avatar, badges, impact, team focus, releases, translations, hours, bio and recent activity), the Plugins and Themes directories, the Core credits API, the Photo Directory and your support-forum profile.
+Reads your public contributor data to build the résumé: your profile page (name, avatar, badges, impact, team focus, community teams and languages, releases, translations, favorites, hours, bio and recent activity), your profile's public activity timeline (the profiles.wordpress.org admin-ajax endpoint, used to list the events you took part in), the Plugins and Themes directories, the Core credits API, the Photo Directory and your support-forum profile.
 
 * What is sent, and when: the WordPress.org username you configure, requested from your server when the résumé is first built and when it is refreshed in the background. As with any HTTP request, your site's IP address is visible to the service. No data about your visitors is sent.
 * When a visitor views the page, their browser loads images (your avatar, plugin and theme icons, and your photos) directly from WordPress.org and Gravatar.
@@ -132,31 +135,25 @@ Reads your public GitHub profile and your most-starred public repositories.
 
 == Changelog ==
 
-= 1.0.1 =
-* Improved: The "Mono" style is now a stripped-down ASCII / terminal look — square hairline boxes, ASCII meters and markers — not just a monospace font.
-* Improved: More logical default section order — Bio, Time commitment and Work now sit right after the profile hero.
-* Improved: WordPress releases and Core credits now share a row (two columns) by default, since both are compact — less vertical space.
-* Improved: The settings screen now lives in the toolbar account menu, with a Settings link on the Plugins screen and a "Go to settings" button in onboarding.
-* Improved: New "Résumé page" section in the settings to pick or create the page that shows your résumé.
-* Improved: The settings live preview now renders at a realistic desktop width and scales to fit, so it matches what a full-width page will show.
-* Fix: Dark mode was unreadable on themes without a dark mode — the résumé no longer turns near-white on a light background. The default is now "Always light", and dark mode paints its own dark panel.
-* Fix: The compact layout now tightens the whole résumé instead of hiding the plugin and theme card text.
-* Fix: Even spacing between the settings boxes (some were nearly touching), a GitHub username placeholder, and a stray heading number removed.
+= 1.1.0 =
+* New: Events section — the WordCamps and meetups you spoke at, organized, volunteered at or attended, each with your role, read from your profile's public activity timeline.
+* New: Community section — the contributor teams you belong to and the languages you speak.
+* New: Favorites section — the plugins and themes you starred on WordPress.org.
+* New: Your profile's website, GitHub and Slack links show under the hero, and your @username now links to your WordPress.org profile.
+* New: Long bios collapse behind an accessible "Read more" toggle, the "WordPress origin story" from your profile joins the Bio section, and a discreet "Profile data updated X ago" line shows freshness.
+* Improved: Onboarding detects the GitHub username listed on your WordPress.org profile and fills it in automatically.
+* Improved: Choose how many items each section shows — events, activity, locales and every grid — from the settings, and section totals now link to the full list on your wordpress.org profile (with the little external arrow the profile itself uses).
+* Improved: In the customizer, the block shows its settings form right in the panel (classic-widget style) — the résumé itself appears in the site preview — and the block sidebar points to where per-section options live.
+* Improved: Every résumé link now carries rel="nofollow".
+* Fix: The Translations section could read the wrong profile panel, showing 1 locale instead of all of them and duplicating each row. Thanks to the user who reported it!
+* Fix: Core credits groups no longer show a raw "%s" placeholder (or an empty name) in the chip tooltip.
 
-= 1.0.0 =
-* Initial release.
-* One configurable "Contributor Résumé" block and a matching shortcode, with up to 15 sections.
-* Data from official WordPress.org sources and the public GitHub API, cached locally with zero front-end HTTP requests (stale-while-revalidate).
-* Three skins (Modern, Classic, Mono), light/dark/auto, accent color, radius, shadow, columns, compact layout.
-* Animated count-up statistics that respect the visitor's reduced-motion preference.
-* Per-section options, drag-to-reorder, and a live preview with desktop/mobile views in the settings.
-* A "Data sources" panel in the settings, with per-source status, age and one-click re-check.
-* Photo lightbox, theme-overridable templates, WP-CLI commands and full internationalization.
+For older changelog entries, please check the [changelog.txt](https://plugins.svn.wordpress.org/contributor-resume/trunk/changelog.txt) file
 
 == Upgrade Notice ==
 
-= 1.0.1 =
-Fixes unreadable dark-mode text on light themes and a compact layout that hid content. Settings moved to the toolbar account menu, with a new résumé-page picker.
+= 1.1.0 =
+Three new sections (Events with your role per WordCamp, Community, Favorites with plugins and themes), profile links with GitHub autodetection, and a fix for Translations showing 1 locale instead of all. The data cache resets once on update.
 
 == Support ==
 

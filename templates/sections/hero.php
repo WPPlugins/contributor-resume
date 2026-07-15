@@ -28,7 +28,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 		<p class="cvr-hero__meta">
 			<?php if ( ! empty( $data['handle'] ) ) : ?>
-				<span class="cvr-hero__handle"><?php echo esc_html( $data['handle'] ); ?></span>
+				<a class="cvr-hero__handle"
+					href="<?php echo esc_url( 'https://profiles.wordpress.org/' . rawurlencode( ltrim( $data['handle'], '@' ) ) . '/' ); ?>"
+					target="_blank" rel="nofollow noopener noreferrer">
+					<?php echo esc_html( $data['handle'] ); ?>
+				</a>
 			<?php endif; ?>
 			<?php if ( ! empty( $data['location'] ) ) : ?>
 				<span class="cvr-hero__loc"><?php echo esc_html( $data['location'] ); ?></span>
@@ -37,6 +41,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<span class="cvr-hero__joined"><?php echo esc_html( $data['joined'] ); ?></span>
 			<?php endif; ?>
 		</p>
+
+		<?php if ( ! empty( $data['links'] ) ) : ?>
+			<p class="cvr-hero__links">
+				<?php foreach ( $data['links'] as $cresume_link ) : ?>
+					<a href="<?php echo esc_url( $cresume_link['url'] ); ?>" target="_blank" rel="nofollow noopener noreferrer">
+						<?php echo esc_html( $cresume_link['label'] ); ?>
+					</a>
+				<?php endforeach; ?>
+			</p>
+		<?php endif; ?>
 	</div>
 
 	<?php if ( ! empty( $data['badges'] ) ) : ?>

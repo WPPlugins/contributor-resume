@@ -3,6 +3,19 @@ Contributor Résumé — Full changelog
 For each release, see the entries below. The latest version is always at the top.
 The current release notes also live in readme.txt under "== Changelog ==".
 
+= 1.1.0 =
+* New: Events section — the WordCamps and meetups you spoke at, organized, volunteered at or attended, each with your role, read from your profile's public activity timeline.
+* New: Community section — the contributor teams you belong to and the languages you speak.
+* New: Favorites section — the plugins and themes you starred on WordPress.org.
+* New: Your profile's website, GitHub and Slack links show under the hero, and your @username now links to your WordPress.org profile.
+* New: Long bios collapse behind an accessible "Read more" toggle, the "WordPress origin story" from your profile joins the Bio section, and a discreet "Profile data updated X ago" line shows freshness.
+* Improved: Onboarding detects the GitHub username listed on your WordPress.org profile and fills it in automatically.
+* Improved: Choose how many items each section shows — events, activity, locales and every grid — from the settings, and section totals now link to the full list on your wordpress.org profile (with the little external arrow the profile itself uses).
+* Improved: In the customizer, the block shows its settings form right in the panel (classic-widget style) — the résumé itself appears in the site preview — and the block sidebar points to where per-section options live.
+* Improved: Every résumé link now carries rel="nofollow".
+* Fix: The Translations section could read the wrong profile panel, showing 1 locale instead of all of them and duplicating each row. Thanks to the user who reported it!
+* Fix: Core credits groups no longer show a raw "%s" placeholder (or an empty name) in the chip tooltip.
+
 = 1.0.1 =
 * Improved: The "Mono" style is now a stripped-down ASCII / terminal look — square hairline boxes, ASCII meters and markers — not just a monospace font.
 * Improved: More logical default section order — Bio, Time commitment and Work now sit right after the profile hero.

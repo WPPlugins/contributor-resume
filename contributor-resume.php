@@ -3,7 +3,7 @@
  * Plugin Name:       Contributor Résumé
  * Plugin URI:        https://servicios.ayudawp.com
  * Description:       Your WordPress contributor résumé — profile, badges, impact, plugins, translations, photos, support and GitHub, in one beautiful, always-up-to-date block.
- * Version:           1.0.1
+ * Version:           1.1.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Fernando Tellado
@@ -19,10 +19,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Plugin constants.
-define( 'CRESUME_VERSION', '1.0.1' );
+define( 'CRESUME_VERSION', '1.1.0' );
 
 // Bump to invalidate every cache entry at once (envelope or data shape changes).
-define( 'CRESUME_CACHE_VERSION', '1' );
+// 2: 1.1.0 — new sections (community/events/favorites), fixed translations
+// parser; sites cached with the old (wrong) data must refetch.
+define( 'CRESUME_CACHE_VERSION', '2' );
 define( 'CRESUME_FILE', __FILE__ );
 define( 'CRESUME_DIR', plugin_dir_path( __FILE__ ) );
 define( 'CRESUME_URL', plugin_dir_url( __FILE__ ) );
@@ -65,6 +67,7 @@ require_once CRESUME_DIR . 'includes/sources/class-cresume-source-plugins.php';
 require_once CRESUME_DIR . 'includes/sources/class-cresume-source-themes.php';
 require_once CRESUME_DIR . 'includes/sources/class-cresume-source-photos.php';
 require_once CRESUME_DIR . 'includes/sources/class-cresume-source-credits.php';
+require_once CRESUME_DIR . 'includes/sources/class-cresume-source-events.php';
 require_once CRESUME_DIR . 'includes/sources/class-cresume-source-github.php';
 require_once CRESUME_DIR . 'includes/sources/class-cresume-source-forums.php';
 
@@ -72,6 +75,8 @@ require_once CRESUME_DIR . 'includes/sources/class-cresume-source-forums.php';
 require_once CRESUME_DIR . 'includes/sources/parsers/class-cresume-parser-hero.php';
 require_once CRESUME_DIR . 'includes/sources/parsers/class-cresume-parser-impact.php';
 require_once CRESUME_DIR . 'includes/sources/parsers/class-cresume-parser-team-focus.php';
+require_once CRESUME_DIR . 'includes/sources/parsers/class-cresume-parser-community.php';
+require_once CRESUME_DIR . 'includes/sources/parsers/class-cresume-parser-favorites.php';
 require_once CRESUME_DIR . 'includes/sources/parsers/class-cresume-parser-releases.php';
 require_once CRESUME_DIR . 'includes/sources/parsers/class-cresume-parser-time.php';
 require_once CRESUME_DIR . 'includes/sources/parsers/class-cresume-parser-translations.php';

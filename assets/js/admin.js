@@ -47,6 +47,19 @@
 			if ( response && response.success && response.data ) {
 				markRow( $row, response.data.status, response.data.summary,
 					response.data.details && response.data.details.avatar ? response.data.details.avatar : '' );
+
+				// The wp.org profile lists a GitHub account and the field was
+				// left empty: adopt it and probe it right away.
+				if ( 'profile' === source.id && response.data.details && response.data.details.github_detected
+					&& ! $.trim( $( '#cresume-github' ).val() ) ) {
+					var detected = response.data.details.github_detected;
+					$( '#cresume-github' ).val( detected );
+
+					var ghSource = { id: 'github', label: cresumeAdmin.i18n.githubDetected || 'GitHub', github: true };
+					var $ghRow = row( ghSource );
+					$( '#cresume-probe-list' ).append( $ghRow );
+					probeOne( ghSource, $.trim( $( '#cresume-wporg' ).val() ), detected, $ghRow );
+				}
 			} else {
 				markRow( $row, 'unavailable', ( response && response.data && response.data.message ) || cresumeAdmin.i18n.genericFail );
 			}

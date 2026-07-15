@@ -37,18 +37,27 @@ class Cresume_Parser_Bio {
 	public function parse( $xpath ) {
 		$bio       = '';
 		$interests = '';
+		$origin    = '';
 
 		$bio_nodes = $xpath->query( '//div[contains(@class, "item-meta-about")]' );
 		if ( $bio_nodes && $bio_nodes->length > 0 ) {
 			$bio = $this->clean_multiline( $bio_nodes->item( 0 ) );
 		}
 
-		$int_nodes = $xpath->query( '//div[contains(@class, "item-meta-interests")]' );
+		// "Interests" and "WordPress Origin Story" share the same
+		// item-meta-interests class, so each is located via its own heading
+		// instead of by class index.
+		$int_nodes = $xpath->query( '//div[@id="content-about"]//h3[normalize-space() = "Interests"]/following-sibling::div[1]' );
 		if ( $int_nodes && $int_nodes->length > 0 ) {
 			$interests = sanitize_text_field( trim( $int_nodes->item( 0 )->textContent ) );
 		}
 
-		if ( '' === $bio && '' === $interests ) {
+		$origin_nodes = $xpath->query( '//div[@id="content-about"]//h3[normalize-space() = "WordPress Origin Story"]/following-sibling::div[1]' );
+		if ( $origin_nodes && $origin_nodes->length > 0 ) {
+			$origin = $this->clean_multiline( $origin_nodes->item( 0 ) );
+		}
+
+		if ( '' === $bio && '' === $interests && '' === $origin ) {
 			return array(
 				'status' => 'empty',
 				'data'   => null,
@@ -60,6 +69,7 @@ class Cresume_Parser_Bio {
 			'data'   => array(
 				'bio'       => $bio,
 				'interests' => $interests,
+				'origin'    => $origin,
 			),
 		);
 	}

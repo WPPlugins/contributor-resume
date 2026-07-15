@@ -70,6 +70,28 @@ class Cresume_Renderer {
 	}
 
 	/**
+	 * Output a section-title count that links to the full list (usually the
+	 * matching panel of the wordpress.org profile), with a small external-link
+	 * arrow like the profile itself uses. Escapes as it prints.
+	 *
+	 * @param int    $count Number shown.
+	 * @param string $url   Full-list URL ('' prints a plain, unlinked count).
+	 */
+	public static function count_link( $count, $url = '' ) {
+		if ( '' === $url ) {
+			?>
+			<span class="cvr-section__count"><?php echo esc_html( number_format_i18n( $count ) ); ?></span>
+			<?php
+			return;
+		}
+		?>
+		<a class="cvr-section__count" href="<?php echo esc_url( $url ); ?>" target="_blank" rel="nofollow noopener noreferrer">
+			<?php echo esc_html( number_format_i18n( $count ) ); ?><svg class="cvr-ext" aria-hidden="true" viewBox="0 0 12 12" width="10" height="10"><path d="M3 9L9 3M5 3h4v4" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+		</a>
+		<?php
+	}
+
+	/**
 	 * Locate a template file, theme first, then plugin.
 	 *
 	 * @param string $template Template name (without .php).

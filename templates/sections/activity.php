@@ -34,8 +34,11 @@ $cresume_type_label = function ( $type ) {
 <section class="cvr-section cvr-activity">
 	<h3 class="cvr-section__title"><?php esc_html_e( 'Recent activity', 'contributor-resume' ); ?></h3>
 
+	<?php
+	$cresume_activity_count = isset( $config['section_opts']['activity']['count'] ) ? absint( $config['section_opts']['activity']['count'] ) : 8;
+	?>
 	<ol class="cvr-activity__timeline">
-		<?php foreach ( $data['items'] as $cresume_item ) : ?>
+		<?php foreach ( array_slice( $data['items'], 0, max( 1, $cresume_activity_count ) ) as $cresume_item ) : ?>
 			<li class="cvr-activity__item cvr-activity--<?php echo esc_attr( $cresume_item['type'] ); ?>">
 				<span class="cvr-activity__dot" aria-hidden="true"></span>
 				<div class="cvr-activity__body">
@@ -49,7 +52,7 @@ $cresume_type_label = function ( $type ) {
 					</div>
 					<p class="cvr-activity__title">
 						<?php if ( ! empty( $cresume_item['link'] ) ) : ?>
-							<a href="<?php echo esc_url( $cresume_item['link'] ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $cresume_item['title'] ); ?></a>
+							<a href="<?php echo esc_url( $cresume_item['link'] ); ?>" target="_blank" rel="nofollow noopener noreferrer"><?php echo esc_html( $cresume_item['title'] ); ?></a>
 						<?php else : ?>
 							<?php echo esc_html( $cresume_item['title'] ); ?>
 						<?php endif; ?>

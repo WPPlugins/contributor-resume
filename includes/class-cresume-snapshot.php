@@ -36,6 +36,7 @@ class Cresume_Snapshot {
 				Cresume_Source_Themes::ID  => new Cresume_Source_Themes(),
 				Cresume_Source_Photos::ID  => new Cresume_Source_Photos(),
 				Cresume_Source_Credits::ID => new Cresume_Source_Credits(),
+				Cresume_Source_Events::ID  => new Cresume_Source_Events(),
 				Cresume_Source_Github::ID  => new Cresume_Source_Github(),
 				Cresume_Source_Forums::ID  => new Cresume_Source_Forums(),
 			);
@@ -62,7 +63,7 @@ class Cresume_Snapshot {
 	 * @return array
 	 */
 	public static function profile_sections() {
-		return array( 'hero', 'impact', 'team_focus', 'releases', 'translations', 'time', 'bio', 'job', 'activity' );
+		return array( 'hero', 'impact', 'team_focus', 'community', 'releases', 'translations', 'favorites', 'time', 'bio', 'job', 'activity' );
 	}
 
 	/**
@@ -78,11 +79,14 @@ class Cresume_Snapshot {
 			'job',
 			'impact',
 			'team_focus',
+			'community',
+			'events',
 			'activity',
 			'releases',
 			'credits',
 			'plugins',
 			'themes',
+			'favorites',
 			'translations',
 			'forums',
 			'photos',
@@ -112,6 +116,9 @@ class Cresume_Snapshot {
 			'bio'          => __( 'Bio', 'contributor-resume' ),
 			'job'          => __( 'Work', 'contributor-resume' ),
 			'activity'     => __( 'Recent activity', 'contributor-resume' ),
+			'community'    => __( 'Community', 'contributor-resume' ),
+			'events'       => __( 'Events', 'contributor-resume' ),
+			'favorites'    => __( 'Favorites', 'contributor-resume' ),
 		);
 	}
 
@@ -158,6 +165,16 @@ class Cresume_Snapshot {
 				'cta'     => __( 'Open settings', 'contributor-resume' ),
 				'url'     => '',
 			),
+			'events'       => array(
+				'message' => __( 'No events yet — attend or speak at a WordCamp or meetup near you.', 'contributor-resume' ),
+				'cta'     => __( 'Find an event', 'contributor-resume' ),
+				'url'     => 'https://events.wordpress.org/',
+			),
+			'favorites'    => array(
+				'message' => __( 'No favorites yet — mark the plugins and themes you love on wordpress.org.', 'contributor-resume' ),
+				'cta'     => __( 'Browse plugins', 'contributor-resume' ),
+				'url'     => 'https://wordpress.org/plugins/',
+			),
 		);
 	}
 
@@ -185,8 +202,9 @@ class Cresume_Snapshot {
 		$sections['themes']  = self::from_list( self::source( 'themes' )->get_data( array( 'username' => $wporg ) ) );
 		$sections['photos']  = self::from_list( self::source( 'photos' )->get_data( array( 'username' => $wporg ) ) );
 
-		// Credits: count-based.
+		// Credits and events: count-based.
 		$sections['credits'] = self::from_count( self::source( 'credits' )->get_data( array( 'username' => $wporg ) ), 'count' );
+		$sections['events']  = self::from_count( self::source( 'events' )->get_data( array( 'username' => $wporg ) ), 'count' );
 
 		// Forums: counters.
 		$forums = self::source( 'forums' )->get_data( array( 'username' => $wporg ) );
@@ -300,6 +318,7 @@ class Cresume_Snapshot {
 			'themes'  => __( 'Themes', 'contributor-resume' ),
 			'photos'  => __( 'Photos', 'contributor-resume' ),
 			'credits' => __( 'Core credits', 'contributor-resume' ),
+			'events'  => __( 'Events', 'contributor-resume' ),
 			'forums'  => __( 'Support forums', 'contributor-resume' ),
 			'github'  => __( 'GitHub', 'contributor-resume' ),
 		);
@@ -327,6 +346,8 @@ class Cresume_Snapshot {
 				return 'cresume_photos_' . $wporg . '_n24';
 			case 'credits':
 				return 'cresume_credits_user_' . $wporg;
+			case 'events':
+				return 'cresume_events_' . $wporg;
 			case 'forums':
 				return 'cresume_forums_' . $wporg;
 			case 'github':

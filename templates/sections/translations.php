@@ -22,7 +22,9 @@ if ( empty( $data['roles'] ) && empty( $data['locales'] ) ) {
 		<?php if ( $data['locales'] > 0 ) : ?>
 			<span class="cvr-translations__stat">
 				<b data-cvr-count="<?php echo esc_attr( $data['locales'] ); ?>"><?php echo esc_html( number_format_i18n( $data['locales'] ) ); ?></b>
-				<?php esc_html_e( 'locales', 'contributor-resume' ); ?>
+				<a class="cvr-translations__all" href="<?php echo esc_url( 'https://profiles.wordpress.org/' . rawurlencode( $snapshot['usernames']['wporg'] ) . '/#content-translations' ); ?>" target="_blank" rel="nofollow noopener noreferrer">
+					<?php esc_html_e( 'locales', 'contributor-resume' ); ?><svg class="cvr-ext" aria-hidden="true" viewBox="0 0 12 12" width="10" height="10"><path d="M3 9L9 3M5 3h4v4" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+				</a>
 			</span>
 		<?php endif; ?>
 		<?php if ( $data['projects'] > 0 ) : ?>
@@ -33,9 +35,12 @@ if ( empty( $data['roles'] ) && empty( $data['locales'] ) ) {
 		<?php endif; ?>
 	</div>
 
+	<?php
+	$cresume_locale_count = isset( $config['section_opts']['translations']['count'] ) ? absint( $config['section_opts']['translations']['count'] ) : 10;
+	?>
 	<?php if ( ! empty( $data['roles'] ) ) : ?>
 		<ul class="cvr-translations__roles">
-			<?php foreach ( array_slice( $data['roles'], 0, 8 ) as $cresume_role ) : ?>
+			<?php foreach ( array_slice( $data['roles'], 0, max( 1, $cresume_locale_count ) ) as $cresume_role ) : ?>
 				<li class="cvr-translations__role">
 					<span class="cvr-translations__locale"><?php echo esc_html( $cresume_role['name'] ); ?></span>
 					<?php if ( ! empty( $cresume_role['badges'] ) ) : ?>

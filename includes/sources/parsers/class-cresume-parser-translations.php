@@ -39,7 +39,25 @@ class Cresume_Parser_Translations {
 	 * @return array
 	 */
 	public function parse( $xpath ) {
-		$locale_nodes = $xpath->query( '//div[contains(@class, "pp-locale")]' );
+		// Anchor everything to the translations panel. The pp-gct / pp-note /
+		// pp-locale class names are reused by other profile panels (plugins,
+		// favorites…), so document-wide queries read the WRONG panel on
+		// profiles whose panel order differs: that was the reported
+		// "1 locale instead of 12" bug.
+		$panels = $xpath->query( '//*[@id="content-translations"]' );
+
+		if ( ! $panels || 0 === $panels->length ) {
+			return array(
+				'status' => 'empty',
+				'data'   => null,
+			);
+		}
+
+		$panel = $panels->item( 0 );
+
+		// Exact-class match: contains(@class, "pp-locale") would also match
+		// pp-locale-head / pp-locale-code wrappers and duplicate every locale.
+		$locale_nodes = $xpath->query( './/div[contains(concat(" ", normalize-space(@class), " "), " pp-locale ")]', $panel );
 
 		if ( ! $locale_nodes || 0 === $locale_nodes->length ) {
 			return array(
@@ -48,18 +66,30 @@ class Cresume_Parser_Translations {
 			);
 		}
 
-		// Locale count.
+		// Locale count (from this panel's counter, falling back to the rows).
 		$locales = 0;
-		$gct     = $xpath->query( '//*[contains(@class, "pp-gct")]' );
+		$gct     = $xpath->query( './/*[contains(@class, "pp-gct")]', $panel );
 		if ( $gct && $gct->length > 0 && preg_match( '/(\d+)/', $gct->item( 0 )->textContent, $m ) ) {
 			$locales = (int) $m[1];
 		}
 
-		// Project count.
+		if ( $locales < 1 ) {
+			$locales = $locale_nodes->length;
+		}
+
+		// Project count. The panel holds several pp-note lines ("Translation
+		// editor for N", "Contributed translations to N", "Showing the first
+		// 48 of N projects…"), so pick the one that talks about contributed
+		// projects instead of blindly reading the first note.
 		$projects = 0;
-		$note     = $xpath->query( '//*[contains(@class, "pp-note")]' );
-		if ( $note && $note->length > 0 && preg_match( '/([\d,\.]+)/', $note->item( 0 )->textContent, $m ) ) {
-			$projects = (int) preg_replace( '/[^0-9]/', '', $m[1] );
+		$notes    = $xpath->query( './/*[contains(@class, "pp-note")]', $panel );
+		if ( $notes ) {
+			foreach ( $notes as $note ) {
+				if ( preg_match( '/translations\s+to\s+([\d,\.]+)/i', $note->textContent, $m ) ) {
+					$projects = (int) preg_replace( '/[^0-9]/', '', $m[1] );
+					break;
+				}
+			}
 		}
 
 		// Roles per locale.
@@ -94,7 +124,7 @@ class Cresume_Parser_Translations {
 
 		// A handful of representative project chips.
 		$chips      = array();
-		$chip_nodes = $xpath->query( '//div[contains(@class, "pp-chips-projects")]//a[contains(@class, "pp-chip")]' );
+		$chip_nodes = $xpath->query( './/div[contains(@class, "pp-chips-projects")]//a[contains(@class, "pp-chip")]', $panel );
 		if ( $chip_nodes ) {
 			foreach ( $chip_nodes as $chip ) {
 				$label = sanitize_text_field( trim( $chip->textContent ) );

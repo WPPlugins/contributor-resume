@@ -23,7 +23,7 @@ $cresume_items = $cresume_count > 0 ? array_slice( $data['items'], 0, $cresume_c
 <section class="cvr-section cvr-photos">
 	<h3 class="cvr-section__title">
 		<?php esc_html_e( 'Photos', 'contributor-resume' ); ?>
-		<span class="cvr-section__count"><?php echo esc_html( number_format_i18n( $data['total'] ) ); ?></span>
+		<?php Cresume_Renderer::count_link( $data['total'], 'https://profiles.wordpress.org/' . rawurlencode( $snapshot['usernames']['wporg'] ) . '/#content-photos' ); ?>
 	</h3>
 
 	<div class="cvr-photos__grid" data-cvr-lightbox>

@@ -50,7 +50,7 @@
 			var a = document.createElement( 'a' );
 			a.href = link;
 			a.target = '_blank';
-			a.rel = 'noopener noreferrer';
+			a.rel = 'nofollow noopener noreferrer';
 			a.textContent = title || 'View on WordPress.org';
 			cap.appendChild( a );
 		} else {

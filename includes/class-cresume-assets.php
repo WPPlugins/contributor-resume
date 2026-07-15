@@ -58,6 +58,14 @@ class Cresume_Assets {
 			CRESUME_VERSION,
 			true
 		);
+
+		wp_register_script(
+			'cresume-readmore',
+			CRESUME_URL . 'assets/js/readmore.js',
+			array(),
+			CRESUME_VERSION,
+			true
+		);
 	}
 
 	/**
@@ -65,6 +73,13 @@ class Cresume_Assets {
 	 */
 	public static function enqueue_lightbox() {
 		wp_enqueue_script( 'cresume-lightbox' );
+	}
+
+	/**
+	 * Enqueue the bio read-more toggle (called by the bio template for long bios).
+	 */
+	public static function enqueue_readmore() {
+		wp_enqueue_script( 'cresume-readmore' );
 	}
 
 	/**
@@ -107,7 +122,14 @@ class Cresume_Assets {
 			);
 		}
 
-		wp_localize_script( 'cresume-editor', 'cresumeEditor', array( 'sections' => $sections ) );
+		wp_localize_script(
+			'cresume-editor',
+			'cresumeEditor',
+			array(
+				'sections'    => $sections,
+				'settingsUrl' => current_user_can( 'manage_options' ) ? Cresume_Settings::page_url() : '',
+			)
+		);
 
 		wp_enqueue_style( 'cresume-resume' );
 	}
@@ -163,6 +185,7 @@ class Cresume_Assets {
 					'genericFail' => __( 'Something went wrong. Try again.', 'contributor-resume' ),
 					'needUser'    => __( 'Type your WordPress.org username first.', 'contributor-resume' ),
 					'pageCreated' => __( 'Draft page created. Save your settings to keep it selected.', 'contributor-resume' ),
+					'githubDetected' => __( 'GitHub (found on your profile)', 'contributor-resume' ),
 				),
 			)
 		);

@@ -21,20 +21,20 @@ $cresume_items = $cresume_count > 0 ? array_slice( $data['items'], 0, $cresume_c
 <section class="cvr-section cvr-themes">
 	<h3 class="cvr-section__title">
 		<?php esc_html_e( 'Themes', 'contributor-resume' ); ?>
-		<span class="cvr-section__count"><?php echo esc_html( number_format_i18n( $data['total'] ) ); ?></span>
+		<?php Cresume_Renderer::count_link( $data['total'], 'https://profiles.wordpress.org/' . rawurlencode( $snapshot['usernames']['wporg'] ) . '/#content-themes' ); ?>
 	</h3>
 
 	<div class="cvr-grid cvr-grid--media">
 		<?php foreach ( $cresume_items as $cresume_theme ) : ?>
 			<article class="cvr-card cvr-card--media">
 				<?php if ( ! empty( $cresume_theme['screenshot'] ) ) : ?>
-					<a class="cvr-card__shot" href="<?php echo esc_url( $cresume_theme['url'] ); ?>" target="_blank" rel="noopener noreferrer">
+					<a class="cvr-card__shot" href="<?php echo esc_url( $cresume_theme['url'] ); ?>" target="_blank" rel="nofollow noopener noreferrer">
 						<img src="<?php echo esc_url( $cresume_theme['screenshot'] ); ?>" alt="<?php echo esc_attr( $cresume_theme['name'] ); ?>" loading="lazy" />
 					</a>
 				<?php endif; ?>
 				<div class="cvr-card__body">
 					<h4 class="cvr-card__title">
-						<a href="<?php echo esc_url( $cresume_theme['url'] ); ?>" target="_blank" rel="noopener noreferrer">
+						<a href="<?php echo esc_url( $cresume_theme['url'] ); ?>" target="_blank" rel="nofollow noopener noreferrer">
 							<?php echo esc_html( $cresume_theme['name'] ); ?>
 						</a>
 					</h4>

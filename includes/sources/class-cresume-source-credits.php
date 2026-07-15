@@ -145,9 +145,21 @@ class Cresume_Source_Credits extends Cresume_API_Client {
 				}
 				foreach ( $group['data'] as $contributor => $info ) {
 					if ( strtolower( $contributor ) === strtolower( $username ) ) {
+						// The API's group name is not always printable: props
+						// comes as 'Core Contributors to WordPress %s' (the
+						// placeholder expects the version) and some groups
+						// return name=false. Resolve both before storing.
+						$group_name = ( isset( $group['name'] ) && is_string( $group['name'] ) && '' !== $group['name'] )
+							? $group['name']
+							: ucwords( str_replace( array( '-', '_' ), ' ', (string) $group_slug ) );
+
+						if ( false !== strpos( $group_name, '%s' ) ) {
+							$group_name = sprintf( $group_name, $branch );
+						}
+
 						$items[ $branch ] = array(
 							'branch' => $branch,
-							'group'  => isset( $group['name'] ) ? sanitize_text_field( $group['name'] ) : sanitize_text_field( $group_slug ),
+							'group'  => sanitize_text_field( $group_name ),
 						);
 						break 2;
 					}

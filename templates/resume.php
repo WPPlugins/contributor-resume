@@ -82,7 +82,7 @@ $cresume_empty_states = Cresume_Snapshot::empty_states();
 			?>
 			<div class="cvr-section cvr-state cvr-state--empty">
 				<p><?php echo esc_html( $cresume_state['message'] ); ?></p>
-				<a href="<?php echo esc_url( $cresume_state['url'] ); ?>" target="_blank" rel="noopener noreferrer">
+				<a href="<?php echo esc_url( $cresume_state['url'] ); ?>" target="_blank" rel="nofollow noopener noreferrer">
 					<?php echo esc_html( $cresume_state['cta'] ); ?> &rarr;
 				</a>
 			</div>
@@ -101,5 +101,20 @@ $cresume_empty_states = Cresume_Snapshot::empty_states();
 			<?php
 		}
 	}
-	?>
+
+	// Freshness line: when the profile snapshot was last fetched.
+	$cresume_profile_entry = Cresume_Cache::get_entry( 'cresume_profile_' . strtolower( $snapshot['usernames']['wporg'] ) );
+
+	if ( $cresume_profile_entry && ! empty( $cresume_profile_entry['fetched_at'] ) ) :
+		?>
+		<p class="cvr-updated">
+			<?php
+			printf(
+				/* translators: %s: human time diff, e.g. "2 hours" */
+				esc_html__( 'Profile data updated %s ago.', 'contributor-resume' ),
+				esc_html( human_time_diff( $cresume_profile_entry['fetched_at'] ) )
+			);
+			?>
+		</p>
+	<?php endif; ?>
 </div>

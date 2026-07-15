@@ -38,6 +38,7 @@ class Cresume_Parser_Hero {
 			'location' => '',
 			'joined'   => '',
 			'badges'   => array(),
+			'links'    => array(),
 		);
 
 		$name_nodes = $xpath->query( '//h2[contains(@class, "wp-p2-hero-name")]' );
@@ -105,6 +106,40 @@ class Cresume_Parser_Hero {
 						'year'  => $year,
 						'icon'  => $icon,
 						'title' => sanitize_text_field( $node->getAttribute( 'title' ) ),
+					);
+				}
+			}
+		}
+
+		// Profile links (wp-p2-links is static HTML; wp-p2-social is filled by
+		// JS and therefore empty in what we fetch). Website goes through
+		// profiles.wordpress.org/website-redirect/, GitHub is a direct link,
+		// Slack is plain text ("Slack: @user") with a generic chat URL.
+		$link_nodes = $xpath->query( '//div[contains(concat(" ", normalize-space(@class), " "), " wp-p2-links ")]//a' );
+
+		if ( $link_nodes ) {
+			foreach ( $link_nodes as $node ) {
+				$href = trim( $node->getAttribute( 'href' ) );
+				$text = sanitize_text_field( trim( $node->textContent ) );
+
+				if ( '' === $href || '' === $text ) {
+					continue;
+				}
+
+				if ( false !== strpos( $href, '/website-redirect/' ) ) {
+					$data['links']['website'] = array(
+						'url'   => esc_url_raw( $href ),
+						'label' => $text,
+					);
+				} elseif ( false !== strpos( $href, 'github.com/' ) ) {
+					$data['links']['github'] = array(
+						'url'   => esc_url_raw( $href ),
+						'label' => $text,
+					);
+				} elseif ( 0 === stripos( $text, 'slack' ) ) {
+					$data['links']['slack'] = array(
+						'url'   => esc_url_raw( $href ),
+						'label' => $text,
 					);
 				}
 			}

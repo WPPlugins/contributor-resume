@@ -41,9 +41,11 @@ class Cresume_Source_Profile extends Cresume_API_Client {
 			new Cresume_Parser_Hero(),
 			new Cresume_Parser_Impact(),
 			new Cresume_Parser_Team_Focus(),
+			new Cresume_Parser_Community(),
 			new Cresume_Parser_Releases(),
 			new Cresume_Parser_Time(),
 			new Cresume_Parser_Translations(),
+			new Cresume_Parser_Favorites(),
 			new Cresume_Parser_Bio(),
 			new Cresume_Parser_Job(),
 			new Cresume_Parser_Activity(),
@@ -121,6 +123,14 @@ class Cresume_Source_Profile extends Cresume_API_Client {
 			);
 		}
 
+		// GitHub username straight from the profile's links block, so the
+		// onboarding can offer it when the GitHub field was left empty.
+		$github_detected = '';
+		if ( $hero && 'ok' === $hero['status'] && ! empty( $hero['data']['links']['github']['url'] )
+			&& preg_match( '#github\.com/([A-Za-z0-9-]+)#i', $hero['data']['links']['github']['url'], $m ) ) {
+			$github_detected = $m[1];
+		}
+
 		return array(
 			'status'  => 'ok',
 			'summary' => sprintf(
@@ -130,8 +140,9 @@ class Cresume_Source_Profile extends Cresume_API_Client {
 				$badges
 			),
 			'details' => array(
-				'name'   => $name,
-				'avatar' => ( $hero && ! empty( $hero['data']['avatar'] ) ) ? $hero['data']['avatar'] : '',
+				'name'            => $name,
+				'avatar'          => ( $hero && ! empty( $hero['data']['avatar'] ) ) ? $hero['data']['avatar'] : '',
+				'github_detected' => $github_detected,
 			),
 		);
 	}

@@ -25,6 +25,18 @@
 		{ key: 'hero', label: 'Profile hero' }
 	];
 
+	var SETTINGS_URL = ( window.cresumeEditor && window.cresumeEditor.settingsUrl ) || '';
+
+	// The customizer's narrow panel is no place for a full résumé render: there
+	// the block shows a compact placeholder and the real render appears in the
+	// site preview. The widgets screen and post editor keep the live preview.
+	// Two signals: the customize API being loaded AND a customize.php landmark
+	// (body class, or the #customize-controls pane as a fallback).
+	var IS_CUSTOMIZER = !! ( window.wp && window.wp.customize ) && !! (
+		( document.body && document.body.classList.contains( 'wp-customizer' ) ) ||
+		document.getElementById( 'customize-controls' )
+	);
+
 	/* ---- Control factory ---------------------------------------------- */
 
 	function panel( title, opened, children ) {
@@ -127,94 +139,127 @@
 			setAttributes( { sections: next } );
 		}
 
-		var inspector = el( InspectorControls, {},
-			panel( __( 'Profile', 'contributor-resume' ), true, [
-				text(
-					__( 'WordPress.org username', 'contributor-resume' ),
-					usernameState[ 0 ],
-					usernameState[ 1 ],
-					__( 'Leave empty to use the username from Settings → Contributor Résumé.', 'contributor-resume' )
+		// One set of panels, used twice: always in the InspectorControls
+		// sidebar, and — in the customizer — rendered inline in the block
+		// itself, classic-widget style, so the settings are right there.
+		function buildPanels( sectionsOpen ) {
+			return [
+				panel( __( 'Profile', 'contributor-resume' ), true, [
+					text(
+						__( 'WordPress.org username', 'contributor-resume' ),
+						usernameState[ 0 ],
+						usernameState[ 1 ],
+						__( 'Leave empty to use the username from Settings → Contributor Résumé.', 'contributor-resume' )
+					),
+					text(
+						__( 'GitHub username', 'contributor-resume' ),
+						githubState[ 0 ],
+						githubState[ 1 ]
+					)
+				] ),
+				panel( __( 'Sections', 'contributor-resume' ), sectionsOpen,
+					SECTIONS.map( function ( section ) {
+						return toggle( section.label, sectionEnabled( section.key ), function ( value ) {
+							setSection( section.key, value );
+						} );
+					} ).concat( [
+						el( 'p', { className: 'cresume-editor-note', style: { fontSize: '12px', color: '#757575', marginTop: '12px' } },
+							__( 'What each section shows (how many items, GitHub details, order…) is configured in the plugin settings.', 'contributor-resume' ),
+							SETTINGS_URL ? el( 'span', {}, ' ', el( 'a', { href: SETTINGS_URL, target: '_blank', rel: 'noopener noreferrer' },
+								__( 'Open settings', 'contributor-resume' )
+							) ) : null
+						)
+					] )
 				),
-				text(
-					__( 'GitHub username', 'contributor-resume' ),
-					githubState[ 0 ],
-					githubState[ 1 ]
-				)
-			] ),
-			panel( __( 'Sections', 'contributor-resume' ), true,
-				SECTIONS.map( function ( section ) {
-					return toggle( section.label, sectionEnabled( section.key ), function ( value ) {
-						setSection( section.key, value );
-					} );
+				panel( __( 'Appearance', 'contributor-resume' ), false, [
+					select( __( 'Skin', 'contributor-resume' ), attrs.skin, [
+						{ value: '', label: __( 'Default (from settings)', 'contributor-resume' ) },
+						{ value: 'modern', label: __( 'Modern', 'contributor-resume' ) },
+						{ value: 'classic', label: __( 'Classic', 'contributor-resume' ) },
+						{ value: 'mono', label: __( 'Mono', 'contributor-resume' ) }
+					], function ( value ) {
+						setAttributes( { skin: value } );
+					} ),
+					select( __( 'Shadow', 'contributor-resume' ), attrs.shadow, [
+						{ value: '', label: __( 'Default (from settings)', 'contributor-resume' ) },
+						{ value: 'none', label: __( 'None', 'contributor-resume' ) },
+						{ value: 'subtle', label: __( 'Subtle', 'contributor-resume' ) },
+						{ value: 'medium', label: __( 'Medium', 'contributor-resume' ) },
+						{ value: 'strong', label: __( 'Strong', 'contributor-resume' ) }
+					], function ( value ) {
+						setAttributes( { shadow: value } );
+					} ),
+					range(
+						__( 'Grid columns', 'contributor-resume' ),
+						attrs.columns || undefined,
+						2,
+						4,
+						function ( value ) {
+							setAttributes( { columns: value || 0 } );
+						},
+						__( 'Empty = default from settings.', 'contributor-resume' )
+					),
+					range(
+						__( 'Corner radius (px)', 'contributor-resume' ),
+						'' === attrs.radius ? undefined : parseInt( attrs.radius, 10 ),
+						0,
+						24,
+						function ( value ) {
+							setAttributes( { radius: ( value === undefined || value === null ) ? '' : String( value ) } );
+						}
+					),
+					select( __( 'Compact layout', 'contributor-resume' ), attrs.compact, [
+						{ value: '', label: __( 'Default (from settings)', 'contributor-resume' ) },
+						{ value: 'yes', label: __( 'Compact', 'contributor-resume' ) },
+						{ value: 'no', label: __( 'Comfortable', 'contributor-resume' ) }
+					], function ( value ) {
+						setAttributes( { compact: value } );
+					} )
+				] ),
+				el( PanelColorSettings, {
+					title: __( 'Accent color', 'contributor-resume' ),
+					initialOpen: false,
+					colorSettings: [ {
+						value: attrs.accent || undefined,
+						label: __( 'Accent', 'contributor-resume' ),
+						onChange: function ( value ) {
+							setAttributes( { accent: value || '' } );
+						}
+					} ]
 				} )
-			),
-			panel( __( 'Appearance', 'contributor-resume' ), false, [
-				select( __( 'Skin', 'contributor-resume' ), attrs.skin, [
-					{ value: '', label: __( 'Default (from settings)', 'contributor-resume' ) },
-					{ value: 'modern', label: __( 'Modern', 'contributor-resume' ) },
-					{ value: 'classic', label: __( 'Classic', 'contributor-resume' ) },
-					{ value: 'mono', label: __( 'Mono', 'contributor-resume' ) }
-				], function ( value ) {
-					setAttributes( { skin: value } );
-				} ),
-				select( __( 'Shadow', 'contributor-resume' ), attrs.shadow, [
-					{ value: '', label: __( 'Default (from settings)', 'contributor-resume' ) },
-					{ value: 'none', label: __( 'None', 'contributor-resume' ) },
-					{ value: 'subtle', label: __( 'Subtle', 'contributor-resume' ) },
-					{ value: 'medium', label: __( 'Medium', 'contributor-resume' ) },
-					{ value: 'strong', label: __( 'Strong', 'contributor-resume' ) }
-				], function ( value ) {
-					setAttributes( { shadow: value } );
-				} ),
-				range(
-					__( 'Grid columns', 'contributor-resume' ),
-					attrs.columns || undefined,
-					2,
-					4,
-					function ( value ) {
-						setAttributes( { columns: value || 0 } );
-					},
-					__( 'Empty = default from settings.', 'contributor-resume' )
+			];
+		}
+
+		var inspector = el( InspectorControls, {}, buildPanels( true ) );
+
+		var canvas;
+
+		if ( IS_CUSTOMIZER ) {
+			// Classic-widget behaviour: the block IS the settings form, and the
+			// résumé itself shows in the site preview pane.
+			canvas = el( 'div', {
+				className: 'cresume-inline-settings',
+				style: { border: '1px solid #dcdcde', borderRadius: '4px', background: '#fff' }
+			},
+				el( 'div', { style: { padding: '10px 12px', borderBottom: '1px solid #dcdcde', fontWeight: '600', fontSize: '13px' } },
+					__( 'Contributor Résumé', 'contributor-resume' )
 				),
-				range(
-					__( 'Corner radius (px)', 'contributor-resume' ),
-					'' === attrs.radius ? undefined : parseInt( attrs.radius, 10 ),
-					0,
-					24,
-					function ( value ) {
-						setAttributes( { radius: ( value === undefined || value === null ) ? '' : String( value ) } );
-					}
+				el( 'p', { style: { padding: '0 12px', fontSize: '12px', color: '#757575' } },
+					__( 'Configure it here — the résumé itself shows in the site preview on the right.', 'contributor-resume' )
 				),
-				select( __( 'Compact layout', 'contributor-resume' ), attrs.compact, [
-					{ value: '', label: __( 'Default (from settings)', 'contributor-resume' ) },
-					{ value: 'yes', label: __( 'Compact', 'contributor-resume' ) },
-					{ value: 'no', label: __( 'Comfortable', 'contributor-resume' ) }
-				], function ( value ) {
-					setAttributes( { compact: value } );
-				} )
-			] ),
-			el( PanelColorSettings, {
-				title: __( 'Accent color', 'contributor-resume' ),
-				initialOpen: false,
-				colorSettings: [ {
-					value: attrs.accent || undefined,
-					label: __( 'Accent', 'contributor-resume' ),
-					onChange: function ( value ) {
-						setAttributes( { accent: value || '' } );
-					}
-				} ]
-			} )
-		);
+				buildPanels( false )
+			);
+		} else {
+			canvas = el( SSR, {
+				block: 'contributor-resume/resume',
+				attributes: attrs,
+				httpMethod: 'POST'
+			} );
+		}
 
 		return el( wp.element.Fragment, {},
 			inspector,
-			el( 'div', useBlockProps(),
-				el( SSR, {
-					block: 'contributor-resume/resume',
-					attributes: attrs,
-					httpMethod: 'POST'
-				} )
-			)
+			el( 'div', useBlockProps(), canvas )
 		);
 	}
 

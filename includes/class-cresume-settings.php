@@ -52,9 +52,12 @@ class Cresume_Settings {
 				'impact'       => true,
 				'activity'     => true,
 				'team_focus'   => true,
+				'community'    => true,
+				'events'       => true,
 				'releases'     => true,
 				'plugins'      => true,
 				'themes'       => true,
+				'favorites'    => true,
 				'photos'       => true,
 				'translations' => true,
 				'forums'       => true,
@@ -85,9 +88,13 @@ class Cresume_Settings {
 				'show_repos'  => true,
 				'repos_count' => 6,
 			),
-			'plugins' => array( 'count' => 8 ),
-			'themes'  => array( 'count' => 8 ),
-			'photos'  => array( 'count' => 9 ),
+			'plugins'      => array( 'count' => 8 ),
+			'themes'       => array( 'count' => 8 ),
+			'photos'       => array( 'count' => 9 ),
+			'favorites'    => array( 'count' => 8 ),
+			'events'       => array( 'count' => 10 ),
+			'activity'     => array( 'count' => 8 ),
+			'translations' => array( 'count' => 10 ),
 		);
 	}
 
@@ -387,7 +394,7 @@ class Cresume_Settings {
 				'repos_count' => isset( $in['github']['repos_count'] ) ? min( 6, max( 0, absint( $in['github']['repos_count'] ) ) ) : 6,
 			);
 
-			foreach ( array( 'plugins', 'themes', 'photos' ) as $grid ) {
+			foreach ( array( 'plugins', 'themes', 'photos', 'favorites', 'events', 'activity', 'translations' ) as $grid ) {
 				if ( isset( $in[ $grid ]['count'] ) ) {
 					$sanitized['section_opts'][ $grid ] = array( 'count' => min( 24, max( 1, absint( $in[ $grid ]['count'] ) ) ) );
 				}
@@ -755,13 +762,17 @@ class Cresume_Settings {
 				</fieldset>
 
 				<fieldset class="cresume-field--group">
-					<legend><?php esc_html_e( 'How many items in grids', 'contributor-resume' ); ?></legend>
+					<legend><?php esc_html_e( 'How many items to show', 'contributor-resume' ); ?></legend>
 					<div class="cresume-countgrid">
 						<?php
 						$grid_labels = array(
-							'plugins' => __( 'Plugins', 'contributor-resume' ),
-							'themes'  => __( 'Themes', 'contributor-resume' ),
-							'photos'  => __( 'Photos', 'contributor-resume' ),
+							'plugins'      => __( 'Plugins', 'contributor-resume' ),
+							'themes'       => __( 'Themes', 'contributor-resume' ),
+							'photos'       => __( 'Photos', 'contributor-resume' ),
+							'favorites'    => __( 'Favorites', 'contributor-resume' ),
+							'events'       => __( 'Events', 'contributor-resume' ),
+							'activity'     => __( 'Activity', 'contributor-resume' ),
+							'translations' => __( 'Locales', 'contributor-resume' ),
 						);
 						foreach ( $grid_labels as $grid => $grid_label ) :
 							$grid_opts = self::section_opts( $grid );

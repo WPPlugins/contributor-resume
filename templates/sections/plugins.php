@@ -22,7 +22,7 @@ $cresume_items = $cresume_count > 0 ? array_slice( $data['items'], 0, $cresume_c
 <section class="cvr-section cvr-plugins">
 	<h3 class="cvr-section__title">
 		<?php esc_html_e( 'Plugins', 'contributor-resume' ); ?>
-		<span class="cvr-section__count"><?php echo esc_html( number_format_i18n( $data['total'] ) ); ?></span>
+		<?php Cresume_Renderer::count_link( $data['total'], 'https://profiles.wordpress.org/' . rawurlencode( $snapshot['usernames']['wporg'] ) . '/#content-plugins' ); ?>
 	</h3>
 
 	<div class="cvr-grid">
@@ -33,7 +33,7 @@ $cresume_items = $cresume_count > 0 ? array_slice( $data['items'], 0, $cresume_c
 						<img class="cvr-card__icon" src="<?php echo esc_url( $cresume_plugin['icon'] ); ?>" alt="" loading="lazy" width="48" height="48" />
 					<?php endif; ?>
 					<h4 class="cvr-card__title">
-						<a href="<?php echo esc_url( $cresume_plugin['url'] ); ?>" target="_blank" rel="noopener noreferrer">
+						<a href="<?php echo esc_url( $cresume_plugin['url'] ); ?>" target="_blank" rel="nofollow noopener noreferrer">
 							<?php echo esc_html( $cresume_plugin['name'] ); ?>
 						</a>
 					</h4>

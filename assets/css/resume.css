@@ -1265,3 +1265,306 @@
 		grid-template-columns: 1fr;
 	}
 }
+
+/* ==========================================================================
+   1.1.0 — Hero links, Community, Events, Favorites, bio read-more, freshness
+   ========================================================================== */
+
+.cvr-hero__links {
+	margin: 8px 0 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 16px;
+	font-size: 0.8125rem;
+}
+
+.cvr-hero__links a {
+	color: var(--cvr-accent);
+	text-decoration: none;
+	font-weight: 500;
+}
+
+.cvr-hero__links a:hover,
+.cvr-hero__links a:focus {
+	text-decoration: underline;
+}
+
+a.cvr-hero__handle {
+	text-decoration: none;
+}
+
+a.cvr-hero__handle:hover,
+a.cvr-hero__handle:focus {
+	text-decoration: underline;
+}
+
+/* Community: labelled chip rows (teams, languages). */
+.cvr-community__row {
+	display: flex;
+	align-items: baseline;
+	flex-wrap: wrap;
+	gap: 8px 12px;
+	margin-bottom: 10px;
+}
+
+.cvr-community__row:last-child {
+	margin-bottom: 0;
+}
+
+.cvr-community__label {
+	font-size: 0.75rem;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--cvr-muted);
+	min-width: 90px;
+}
+
+.cvr-community__chips {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.cvr-community__chip {
+	display: inline-flex;
+	align-items: center;
+	padding: 4px 11px;
+	border: 1px solid var(--cvr-border);
+	border-radius: 999px;
+	background: var(--cvr-surface);
+	box-shadow: var(--cvr-shadow);
+	font-size: 0.8125rem;
+	font-weight: 500;
+}
+
+.cvr-community__chip--team {
+	border-color: var(--cvr-accent);
+	color: var(--cvr-accent);
+}
+
+/* Events: role badge + event name per row. */
+.cvr-events__list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.cvr-events__item {
+	display: flex;
+	align-items: baseline;
+	flex-wrap: wrap;
+	gap: 4px 10px;
+}
+
+.cvr-events__role {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px 10px;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--cvr-accent) 12%, transparent);
+	color: var(--cvr-accent);
+	font-size: 0.75rem;
+	font-weight: 600;
+	min-width: 84px;
+	justify-content: center;
+}
+
+.cvr-events__name {
+	font-size: 0.9375rem;
+	font-weight: 500;
+}
+
+.cvr-events__name a {
+	color: var(--cvr-text);
+	text-decoration: none;
+}
+
+.cvr-events__name a:hover,
+.cvr-events__name a:focus {
+	color: var(--cvr-accent);
+}
+
+/* Favorites: dense grid of small plugin chips. */
+.cvr-favorites__grid {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+	gap: 8px;
+}
+
+.cvr-favorites__item a {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 8px 12px;
+	border: 1px solid var(--cvr-border);
+	border-radius: calc(var(--cvr-radius) / 2);
+	background: var(--cvr-surface);
+	box-shadow: var(--cvr-shadow);
+	color: var(--cvr-text);
+	text-decoration: none;
+}
+
+.cvr-favorites__item a:hover,
+.cvr-favorites__item a:focus {
+	border-color: var(--cvr-accent);
+}
+
+.cvr-favorites__icon {
+	width: 32px;
+	height: 32px;
+	border-radius: 6px;
+	flex-shrink: 0;
+}
+
+.cvr-favorites__name {
+	font-size: 0.8125rem;
+	font-weight: 500;
+	line-height: 1.3;
+}
+
+/* Bio extras: origin story subtitle + collapsible read-more. */
+.cvr-bio__subtitle {
+	margin: 14px 0 4px;
+	font-family: var(--cvr-heading-font);
+	font-size: 0.9375rem;
+	font-weight: 600;
+}
+
+.cvr-bio__body.cvr-collapsed {
+	max-height: 7.5em;
+	overflow: hidden;
+	-webkit-mask-image: linear-gradient(#000 60%, transparent);
+	mask-image: linear-gradient(#000 60%, transparent);
+}
+
+.cvr-readmore-toggle {
+	margin-top: 6px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--cvr-accent);
+	font-size: 0.8125rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.cvr-readmore-toggle:hover,
+.cvr-readmore-toggle:focus {
+	text-decoration: underline;
+}
+
+/* Freshness footer. */
+.cvr-updated {
+	margin: 0;
+	font-size: 0.75rem;
+	color: var(--cvr-muted);
+}
+
+/* Mono skin: keep the new widgets squared and hairline. */
+.cvr-skin-mono .cvr-community__chip,
+.cvr-skin-mono .cvr-events__role,
+.cvr-skin-mono .cvr-favorites__item a,
+.cvr-skin-mono .cvr-favorites__icon {
+	border-radius: 0;
+}
+
+.cvr-skin-mono .cvr-events__role {
+	background: none;
+	border: 1px solid var(--cvr-border);
+}
+
+.cvr-skin-mono .cvr-favorites__item a {
+	box-shadow: none;
+}
+
+/* Compact: tighter new sections too. */
+.cvr-compact .cvr-events__list {
+	gap: 5px;
+}
+
+.cvr-compact .cvr-favorites__grid {
+	gap: 5px;
+}
+
+.cvr-compact .cvr-favorites__item a {
+	padding: 6px 9px;
+}
+
+.cvr-compact .cvr-community__chip {
+	padding: 2px 8px;
+	font-size: 0.75rem;
+}
+
+/* Linked section counts: the number links to the full list on wp.org, with
+   the same small external arrow the profile uses. */
+a.cvr-section__count {
+	text-decoration: none;
+	display: inline-flex;
+	align-items: baseline;
+	gap: 3px;
+}
+
+a.cvr-section__count:hover,
+a.cvr-section__count:focus {
+	text-decoration: underline;
+}
+
+.cvr-ext {
+	flex-shrink: 0;
+	opacity: 0.65;
+}
+
+.cvr-translations__all {
+	color: inherit;
+	text-decoration: none;
+}
+
+.cvr-translations__all:hover,
+.cvr-translations__all:focus {
+	color: var(--cvr-accent);
+	text-decoration: underline;
+}
+
+/* Favorites groups (plugins / themes). Theme favorites use a wide screenshot
+   thumb instead of a square icon. */
+.cvr-favorites__group {
+	margin-bottom: 12px;
+}
+
+.cvr-favorites__group:last-child {
+	margin-bottom: 0;
+}
+
+.cvr-favorites__label {
+	margin: 0 0 6px;
+	font-family: var(--cvr-heading-font);
+	font-size: 0.8125rem;
+	font-weight: 600;
+	color: var(--cvr-muted);
+	display: flex;
+	align-items: baseline;
+	gap: 6px;
+}
+
+.cvr-favorites__gcount {
+	font-size: 0.75rem;
+	color: var(--cvr-accent);
+	font-variant-numeric: tabular-nums;
+}
+
+.cvr-favorites__icon--shot {
+	width: 48px;
+	height: 36px;
+	border-radius: 4px;
+	object-fit: cover;
+}

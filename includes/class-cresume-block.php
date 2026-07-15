@@ -124,13 +124,25 @@ class Cresume_Block {
 			'dark_mode'        => $settings['dark_mode'],
 			'animate'          => ! empty( $settings['animate_counters'] ),
 			'sections'         => $sections,
-			'section_opts'     => array(
-				'github'  => Cresume_Settings::section_opts( 'github' ),
-				'plugins' => Cresume_Settings::section_opts( 'plugins' ),
-				'themes'  => Cresume_Settings::section_opts( 'themes' ),
-				'photos'  => Cresume_Settings::section_opts( 'photos' ),
-			),
+			'section_opts'     => self::all_section_opts(),
 			'can_edit'         => current_user_can( 'edit_posts' ),
 		);
+	}
+
+	/**
+	 * Effective options for every section that has them. Built from the
+	 * defaults' keys so a new option-bearing section can never be silently
+	 * missing here (the bug that ignored the favorites count).
+	 *
+	 * @return array
+	 */
+	private static function all_section_opts() {
+		$opts = array();
+
+		foreach ( array_keys( Cresume_Settings::default_section_opts() ) as $section_id ) {
+			$opts[ $section_id ] = Cresume_Settings::section_opts( $section_id );
+		}
+
+		return $opts;
 	}
 }
