@@ -39,6 +39,10 @@ if ( empty( $data['roles'] ) && empty( $data['locales'] ) ) {
 	$cresume_locale_count = isset( $config['section_opts']['translations']['count'] ) ? absint( $config['section_opts']['translations']['count'] ) : 10;
 	?>
 	<?php if ( ! empty( $data['roles'] ) ) : ?>
+		<?php
+		$cresume_locale_total = count( $data['roles'] );
+		$cresume_locale_shown = min( $cresume_locale_total, max( 1, $cresume_locale_count ) );
+		?>
 		<ul class="cvr-translations__roles">
 			<?php foreach ( array_slice( $data['roles'], 0, max( 1, $cresume_locale_count ) ) as $cresume_role ) : ?>
 				<li class="cvr-translations__role">
@@ -49,5 +53,17 @@ if ( empty( $data['roles'] ) && empty( $data['locales'] ) ) {
 				</li>
 			<?php endforeach; ?>
 		</ul>
+		<?php if ( $cresume_locale_shown < $cresume_locale_total ) : ?>
+			<p class="cvr-translations__shown">
+				<?php
+				printf(
+					/* translators: 1: number of locales listed, 2: total number of locales. */
+					esc_html__( 'Showing %1$s of %2$s locales.', 'contributor-resume' ),
+					esc_html( number_format_i18n( $cresume_locale_shown ) ),
+					esc_html( number_format_i18n( $cresume_locale_total ) )
+				);
+				?>
+			</p>
+		<?php endif; ?>
 	<?php endif; ?>
 </section>

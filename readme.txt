@@ -4,7 +4,7 @@ Tags: contributor, resume, cv, profile, curriculum
 Requires at least: 6.2
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -135,6 +135,10 @@ Reads your public GitHub profile and your most-starred public repositories.
 
 == Changelog ==
 
+= 1.1.1 =
+* Improved: When the Translations section lists only some of your locales, a discreet "Showing X of Y locales." line says so (you can raise the "Locales" count in the settings).
+* Fix: The Translations project count only added up the first locale; it now sums the contributed projects of every locale you translate into. Thanks to @masino1967 for the report!
+
 = 1.1.0 =
 * New: Events section — the WordCamps and meetups you spoke at, organized, volunteered at or attended, each with your role, read from your profile's public activity timeline.
 * New: Community section — the contributor teams you belong to and the languages you speak.
@@ -152,8 +156,8 @@ For older changelog entries, please check the [changelog.txt](https://plugins.sv
 
 == Upgrade Notice ==
 
-= 1.1.0 =
-Three new sections (Events with your role per WordCamp, Community, Favorites with plugins and themes), profile links with GitHub autodetection, and a fix for Translations showing 1 locale instead of all. The data cache resets once on update.
+= 1.1.1 =
+The Translations project total now counts every locale, not just the first, and the list says "Showing X of Y locales" when trimmed. The data cache resets once on update.
 
 == Support ==
 

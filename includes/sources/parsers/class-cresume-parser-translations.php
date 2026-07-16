@@ -77,17 +77,17 @@ class Cresume_Parser_Translations {
 			$locales = $locale_nodes->length;
 		}
 
-		// Project count. The panel holds several pp-note lines ("Translation
-		// editor for N", "Contributed translations to N", "Showing the first
-		// 48 of N projects…"), so pick the one that talks about contributed
-		// projects instead of blindly reading the first note.
+		// Project count. EVERY locale prints its own "Contributed translations
+		// to N projects." note (the pattern skips the "Translation editor for
+		// N" lines), so sum them all: stopping at the first note reported only
+		// the first locale's projects (342 instead of 423 on a 12-locale
+		// profile — the 1.1.0 user report).
 		$projects = 0;
 		$notes    = $xpath->query( './/*[contains(@class, "pp-note")]', $panel );
 		if ( $notes ) {
 			foreach ( $notes as $note ) {
 				if ( preg_match( '/translations\s+to\s+([\d,\.]+)/i', $note->textContent, $m ) ) {
-					$projects = (int) preg_replace( '/[^0-9]/', '', $m[1] );
-					break;
+					$projects += (int) preg_replace( '/[^0-9]/', '', $m[1] );
 				}
 			}
 		}

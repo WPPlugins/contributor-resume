@@ -1018,6 +1018,12 @@
 	font-size: 0.8125rem;
 }
 
+.cvr-translations__shown {
+	margin: 8px 0 0;
+	font-size: 0.75rem;
+	color: var(--cvr-muted);
+}
+
 .cvr-forums__link,
 .cvr-github__name {
 	color: var(--cvr-accent);
