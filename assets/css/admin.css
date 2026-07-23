@@ -175,7 +175,7 @@
 .cresume-chip {
 	display: inline-block;
 	padding: 2px 10px;
-	border-radius: 999px;
+	border-radius: 2px;
 	font-size: 12px;
 	font-weight: 600;
 	line-height: 1.6;

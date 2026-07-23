@@ -3,6 +3,16 @@ Contributor Résumé — Full changelog
 For each release, see the entries below. The latest version is always at the top.
 The current release notes also live in readme.txt under "== Changelog ==".
 
+= 1.2.0 =
+* New: Five for the Future — the Time commitment section shows a "Five for the Future" badge, and the companies that sponsor your contribution hours now link to their pledge pages, next to your weekly hours.
+* Improved: The grid columns setting now applies to every grid — plugins, themes, favorites, GitHub repositories and photos — and goes up to six columns.
+* Improved: The Events list and your translation locales now lay out in two columns on wider screens.
+* Improved: Your Polyglots coordination roles (GTE, PTE and locale managers) stand out as highlighted chips in the Translations section, whose title now links to your profile like the other sections.
+* Improved: Badges and chips (hero, teams, events, translation roles, version chips) now follow the corner-radius setting, so squaring the radius squares them too.
+* Improved: Choose exactly how many GitHub repositories to show, up to 24, as a free number like the other sections.
+* Improved: The photo lightbox now has previous/next controls, arrow-key navigation and a counter, and its buttons no longer pick up stray theme styling.
+* Improved: Settings — a "Restore defaults" button sits next to Save (your usernames, token and chosen page are kept), and the résumé page's "Edit" link opens in a new tab.
+
 = 1.1.1 =
 * Improved: When the Translations section lists only some of your locales, a discreet "Showing X of Y locales." line says so (you can raise the "Locales" count in the settings).
 * Fix: The Translations project count only added up the first locale; it now sums the contributed projects of every locale you translate into. Thanks to @masino1967 for the report!

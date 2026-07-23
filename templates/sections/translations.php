@@ -16,15 +16,16 @@ if ( empty( $data['roles'] ) && empty( $data['locales'] ) ) {
 }
 ?>
 <section class="cvr-section cvr-translations">
-	<h3 class="cvr-section__title"><?php esc_html_e( 'Translations', 'contributor-resume' ); ?></h3>
+	<h3 class="cvr-section__title">
+		<?php esc_html_e( 'Translations', 'contributor-resume' ); ?>
+		<?php Cresume_Renderer::count_link( $data['locales'], 'https://profiles.wordpress.org/' . rawurlencode( $snapshot['usernames']['wporg'] ) . '/#content-translations' ); ?>
+	</h3>
 
 	<div class="cvr-translations__stats">
 		<?php if ( $data['locales'] > 0 ) : ?>
 			<span class="cvr-translations__stat">
 				<b data-cvr-count="<?php echo esc_attr( $data['locales'] ); ?>"><?php echo esc_html( number_format_i18n( $data['locales'] ) ); ?></b>
-				<a class="cvr-translations__all" href="<?php echo esc_url( 'https://profiles.wordpress.org/' . rawurlencode( $snapshot['usernames']['wporg'] ) . '/#content-translations' ); ?>" target="_blank" rel="nofollow noopener noreferrer">
-					<?php esc_html_e( 'locales', 'contributor-resume' ); ?><svg class="cvr-ext" aria-hidden="true" viewBox="0 0 12 12" width="10" height="10"><path d="M3 9L9 3M5 3h4v4" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-				</a>
+				<?php esc_html_e( 'locales', 'contributor-resume' ); ?>
 			</span>
 		<?php endif; ?>
 		<?php if ( $data['projects'] > 0 ) : ?>
@@ -48,7 +49,16 @@ if ( empty( $data['roles'] ) && empty( $data['locales'] ) ) {
 				<li class="cvr-translations__role">
 					<span class="cvr-translations__locale"><?php echo esc_html( $cresume_role['name'] ); ?></span>
 					<?php if ( ! empty( $cresume_role['badges'] ) ) : ?>
-						<span class="cvr-translations__badge"><?php echo esc_html( implode( ', ', $cresume_role['badges'] ) ); ?></span>
+						<span class="cvr-translations__badges">
+							<?php
+							foreach ( $cresume_role['badges'] as $cresume_badge ) :
+								// Coordination roles (GTE/PTE/Locale Manager) get a highlighted
+								// chip; plain contributor badges stay muted.
+								$cresume_is_lead = (bool) preg_match( '/editor|manager|coordinator|maintainer|lead|\bGTE\b|\bPTE\b/i', $cresume_badge );
+								?>
+								<span class="cvr-translations__role-badge<?php echo $cresume_is_lead ? ' cvr-translations__role-badge--lead' : ''; ?>"><?php echo esc_html( $cresume_badge ); ?></span>
+							<?php endforeach; ?>
+						</span>
 					<?php endif; ?>
 				</li>
 			<?php endforeach; ?>

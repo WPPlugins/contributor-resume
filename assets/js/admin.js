@@ -154,6 +154,14 @@
 			} );
 		} );
 
+		// Restore defaults: confirm before submitting (it resets appearance and
+		// sections, keeping usernames, token and the chosen page).
+		$( '.cresume-restore-defaults' ).on( 'click', function ( e ) {
+			if ( ! window.confirm( cresumeAdmin.i18n.confirmRestore ) ) {
+				e.preventDefault();
+			}
+		} );
+
 		$( '#cresume-create-page' ).on( 'click', function () {
 			var $button = $( this );
 			$button.prop( 'disabled', true ).text( cresumeAdmin.i18n.creating );

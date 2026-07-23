@@ -374,7 +374,7 @@
 	gap: 6px;
 	padding: 5px 12px;
 	border: 1px solid var(--cvr-border);
-	border-radius: 999px;
+	border-radius: var(--cvr-radius);
 	background: var(--cvr-surface);
 	box-shadow: var(--cvr-shadow);
 	font-size: 0.8125rem;
@@ -726,9 +726,14 @@
    Container-query responsiveness (adapts to column/sidebar, not viewport)
    ========================================================================== */
 
+/* The column setting drives plugins, themes, favorites, GitHub repos and
+   photos alike; they all step down together as the container narrows. */
 @container (max-width: 720px) {
-	.cvr-grid {
-		grid-template-columns: repeat(2, 1fr);
+	.cvr-grid,
+	.cvr-favorites__grid,
+	.cvr-github__repos,
+	.cvr-photos__grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 }
 
@@ -742,25 +747,48 @@
 		text-align: center;
 		justify-items: center;
 	}
+
+	.cvr-events__list,
+	.cvr-translations__roles {
+		grid-template-columns: 1fr;
+	}
 }
 
 @container (max-width: 460px) {
-	.cvr-grid {
+	.cvr-grid,
+	.cvr-favorites__grid,
+	.cvr-github__repos {
 		grid-template-columns: 1fr;
+	}
+
+	/* Square photo thumbs keep at least two per row so they never blow up to
+	   full width on a phone. */
+	.cvr-photos__grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 }
 
 /* Fallback for browsers without container queries. */
 @supports not (container-type: inline-size) {
 	@media (max-width: 720px) {
-		.cvr-grid {
-			grid-template-columns: repeat(2, 1fr);
+		.cvr-grid,
+		.cvr-favorites__grid,
+		.cvr-github__repos,
+		.cvr-photos__grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 	}
 
 	@media (max-width: 560px) {
 		.cvr-grid,
+		.cvr-favorites__grid,
+		.cvr-github__repos,
 		.cvr-impact__tiles {
+			grid-template-columns: 1fr;
+		}
+
+		.cvr-events__list,
+		.cvr-translations__roles {
 			grid-template-columns: 1fr;
 		}
 
@@ -797,7 +825,7 @@
 	align-items: center;
 	padding: 5px 12px;
 	border: 1px solid var(--cvr-border);
-	border-radius: 8px;
+	border-radius: var(--cvr-radius);
 	background: var(--cvr-surface);
 	box-shadow: var(--cvr-shadow);
 	font-size: 0.8125rem;
@@ -836,7 +864,7 @@
 
 .cvr-photos__grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+	grid-template-columns: repeat(var(--cvr-columns), minmax(0, 1fr));
 	gap: 8px;
 }
 
@@ -904,20 +932,70 @@
 	text-decoration: underline;
 }
 
-.cvr-lightbox__close {
+/* Lightbox controls reset the theme's button styling (appearance, min-width,
+   fonts, borders) so they never inherit stray shapes — the cause of a "weird"
+   close button under themes that restyle every <button>. */
+.cvr-lightbox__close,
+.cvr-lightbox__nav {
 	position: absolute;
+	appearance: none;
+	-webkit-appearance: none;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	min-width: 0;
+	min-height: 0;
+	background: #fff;
+	color: #1e1e1e;
+	line-height: 1;
+	text-indent: 0;
+	text-shadow: none;
+	cursor: pointer;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	z-index: 1;
+}
+
+.cvr-lightbox__close {
 	top: -14px;
 	right: -14px;
 	width: 36px;
 	height: 36px;
-	border-radius: 50%;
-	border: 0;
-	background: #fff;
-	color: #1e1e1e;
 	font-size: 22px;
-	line-height: 1;
-	cursor: pointer;
-	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.cvr-lightbox__nav {
+	top: 50%;
+	transform: translateY(-50%);
+	width: 44px;
+	height: 44px;
+	font-size: 26px;
+	background: rgba(255, 255, 255, 0.92);
+}
+
+.cvr-lightbox__nav--prev {
+	left: 10px;
+}
+
+.cvr-lightbox__nav--next {
+	right: 10px;
+}
+
+.cvr-lightbox__counter {
+	position: absolute;
+	top: -28px;
+	left: 0;
+	color: #fff;
+	font-size: 0.8125rem;
+	font-variant-numeric: tabular-nums;
+}
+
+/* Keep hidden controls hidden even under themes that restyle [hidden]. */
+.cvr-lightbox [hidden] {
+	display: none !important;
 }
 
 /* ==========================================================================
@@ -996,9 +1074,9 @@
 	list-style: none;
 	margin: 0;
 	padding: 0;
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 6px 24px;
 }
 
 .cvr-translations__role {
@@ -1016,6 +1094,33 @@
 .cvr-translations__badge {
 	color: var(--cvr-muted);
 	font-size: 0.8125rem;
+}
+
+/* Per-locale role chips. Coordination roles (GTE/PTE, locale managers) are
+   highlighted with the accent; plain translation contributors stay muted. */
+.cvr-translations__badges {
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+.cvr-translations__role-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 1px 9px;
+	border: 1px solid var(--cvr-border);
+	border-radius: var(--cvr-radius);
+	background: var(--cvr-surface);
+	color: var(--cvr-muted);
+	font-size: 0.75rem;
+	font-weight: 500;
+	line-height: 1.5;
+}
+
+.cvr-translations__role-badge--lead {
+	border-color: var(--cvr-accent);
+	color: var(--cvr-accent);
+	font-weight: 600;
 }
 
 .cvr-translations__shown {
@@ -1061,6 +1166,47 @@
 	margin-left: 6px;
 }
 
+/* Five for the Future pledge badge — a visible, accent-tinted pill in the
+   section title, linking to the program. */
+.cvr-time__pledge {
+	margin-left: auto;
+	align-self: center;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 3px 10px;
+	border-radius: var(--cvr-radius);
+	background: color-mix(in srgb, var(--cvr-accent) 12%, transparent);
+	color: var(--cvr-accent);
+	font-size: 0.6875rem;
+	font-weight: 700;
+	letter-spacing: 0.02em;
+	text-transform: none;
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+.cvr-time__pledge:hover,
+.cvr-time__pledge:focus {
+	background: color-mix(in srgb, var(--cvr-accent) 22%, transparent);
+}
+
+.cvr-time__pledge-mark {
+	flex-shrink: 0;
+}
+
+/* Sponsors that pledge time are linked to their Five for the Future page. */
+a.cvr-time__sponsor-label {
+	color: var(--cvr-accent);
+	font-weight: 600;
+	text-decoration: none;
+}
+
+a.cvr-time__sponsor-label:hover,
+a.cvr-time__sponsor-label:focus {
+	text-decoration: underline;
+}
+
 /* ==========================================================================
    GitHub
    ========================================================================== */
@@ -1099,14 +1245,22 @@
 	margin: 0;
 	padding: 0;
 	display: grid;
-	grid-template-columns: repeat(2, 1fr);
+	grid-template-columns: repeat(var(--cvr-columns), minmax(0, 1fr));
 	gap: 8px;
 }
 
+/* Each repo card fills its grid cell, so a wrapped language label on one card
+   never leaves shorter neighbours with an empty gap below them. */
+.cvr-github__repo {
+	display: flex;
+}
+
 .cvr-github__repo a {
+	flex: 1;
 	display: flex;
 	flex-wrap: wrap;
 	align-items: baseline;
+	align-content: flex-start;
 	gap: 4px 10px;
 	padding: 10px 14px;
 	border: 1px solid var(--cvr-border);
@@ -1266,12 +1420,6 @@
 	}
 }
 
-@container (max-width: 560px) {
-	.cvr-github__repos {
-		grid-template-columns: 1fr;
-	}
-}
-
 /* ==========================================================================
    1.1.0 — Hero links, Community, Events, Favorites, bio read-more, freshness
    ========================================================================== */
@@ -1340,7 +1488,7 @@ a.cvr-hero__handle:focus {
 	align-items: center;
 	padding: 4px 11px;
 	border: 1px solid var(--cvr-border);
-	border-radius: 999px;
+	border-radius: var(--cvr-radius);
 	background: var(--cvr-surface);
 	box-shadow: var(--cvr-shadow);
 	font-size: 0.8125rem;
@@ -1352,14 +1500,15 @@ a.cvr-hero__handle:focus {
 	color: var(--cvr-accent);
 }
 
-/* Events: role badge + event name per row. */
+/* Events: role badge + event name per row. Two columns on desktop, collapsing
+   to one on a narrow container. */
 .cvr-events__list {
 	list-style: none;
 	margin: 0;
 	padding: 0;
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 8px 24px;
 }
 
 .cvr-events__item {
@@ -1373,7 +1522,7 @@ a.cvr-hero__handle:focus {
 	display: inline-flex;
 	align-items: center;
 	padding: 2px 10px;
-	border-radius: 999px;
+	border-radius: var(--cvr-radius);
 	background: color-mix(in srgb, var(--cvr-accent) 12%, transparent);
 	color: var(--cvr-accent);
 	font-size: 0.75rem;
@@ -1397,13 +1546,13 @@ a.cvr-hero__handle:focus {
 	color: var(--cvr-accent);
 }
 
-/* Favorites: dense grid of small plugin chips. */
+/* Favorites: grid of small plugin/theme chips, following the column setting. */
 .cvr-favorites__grid {
 	list-style: none;
 	margin: 0;
 	padding: 0;
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+	grid-template-columns: repeat(var(--cvr-columns), minmax(0, 1fr));
 	gap: 8px;
 }
 
@@ -1480,11 +1629,14 @@ a.cvr-hero__handle:focus {
 .cvr-skin-mono .cvr-community__chip,
 .cvr-skin-mono .cvr-events__role,
 .cvr-skin-mono .cvr-favorites__item a,
-.cvr-skin-mono .cvr-favorites__icon {
+.cvr-skin-mono .cvr-favorites__icon,
+.cvr-skin-mono .cvr-translations__role-badge,
+.cvr-skin-mono .cvr-time__pledge {
 	border-radius: 0;
 }
 
-.cvr-skin-mono .cvr-events__role {
+.cvr-skin-mono .cvr-events__role,
+.cvr-skin-mono .cvr-time__pledge {
 	background: none;
 	border: 1px solid var(--cvr-border);
 }

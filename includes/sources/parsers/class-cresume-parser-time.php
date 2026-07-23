@@ -69,9 +69,23 @@ class Cresume_Parser_Time {
 				$team_nodes  = $xpath->query( './/span[contains(@class, "leg-team")]', $row );
 				$hours_nodes = $xpath->query( './/span[contains(@class, "leg-hours")]', $row );
 
+				// Sponsoring organizations are linked to their Five for the Future
+				// pledge (<a class="spon-chip" href="…/pledge/slug/">); "On my own
+				// time" is a plain span with no link. Only keep pledge URLs on the
+				// official program, never an arbitrary href.
+				$url       = '';
+				$url_nodes = $xpath->query( './/a[contains(@class, "spon-chip")]/@href', $row );
+				if ( $url_nodes && $url_nodes->length > 0 ) {
+					$candidate = esc_url_raw( trim( $url_nodes->item( 0 )->nodeValue ) );
+					if ( false !== strpos( $candidate, 'wordpress.org/five-for-the-future/' ) ) {
+						$url = $candidate;
+					}
+				}
+
 				$sponsors[] = array(
 					'label' => ( $team_nodes && $team_nodes->length > 0 ) ? sanitize_text_field( trim( $team_nodes->item( 0 )->textContent ) ) : '',
 					'hours' => ( $hours_nodes && $hours_nodes->length > 0 ) ? sanitize_text_field( trim( $hours_nodes->item( 0 )->textContent ) ) : '',
+					'url'   => $url,
 				);
 			}
 		}

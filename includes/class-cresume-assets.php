@@ -186,6 +186,7 @@ class Cresume_Assets {
 					'needUser'    => __( 'Type your WordPress.org username first.', 'contributor-resume' ),
 					'pageCreated' => __( 'Draft page created. Save your settings to keep it selected.', 'contributor-resume' ),
 					'githubDetected' => __( 'GitHub (found on your profile)', 'contributor-resume' ),
+					'confirmRestore' => __( 'Restore the default appearance and section settings? Your usernames, token and chosen page are kept.', 'contributor-resume' ),
 				),
 			)
 		);

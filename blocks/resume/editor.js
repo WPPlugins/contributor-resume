@@ -193,11 +193,11 @@
 						__( 'Grid columns', 'contributor-resume' ),
 						attrs.columns || undefined,
 						2,
-						4,
+						6,
 						function ( value ) {
 							setAttributes( { columns: value || 0 } );
 						},
-						__( 'Empty = default from settings.', 'contributor-resume' )
+						__( 'Empty = default from settings. Applies to plugins, themes, favorites, GitHub repos and photos.', 'contributor-resume' )
 					),
 					range(
 						__( 'Corner radius (px)', 'contributor-resume' ),

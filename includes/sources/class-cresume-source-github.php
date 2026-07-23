@@ -153,7 +153,7 @@ class Cresume_Source_Github extends Cresume_API_Client {
 				}
 			);
 
-			foreach ( array_slice( $own, 0, 6 ) as $repo ) {
+			foreach ( array_slice( $own, 0, 24 ) as $repo ) {
 				$top[] = array(
 					'name'  => sanitize_text_field( $repo['name'] ),
 					'stars' => isset( $repo['stargazers_count'] ) ? absint( $repo['stargazers_count'] ) : 0,

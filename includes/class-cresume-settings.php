@@ -302,6 +302,19 @@ class Cresume_Settings {
 		$current   = self::get_all();
 		$sanitized = $current;
 
+		// "Restore defaults" resets appearance, layout and section settings to
+		// their factory values, but keeps the connection settings (usernames,
+		// token, chosen page, uninstall preference) so the résumé keeps working.
+		if ( ! empty( $input['restore_defaults'] ) ) {
+			$defaults = self::defaults();
+
+			foreach ( array( 'wporg_username', 'github_username', 'github_token', 'resume_page_id', 'keep_on_uninstall' ) as $cresume_keep ) {
+				$defaults[ $cresume_keep ] = $current[ $cresume_keep ];
+			}
+
+			return $defaults;
+		}
+
 		if ( isset( $input['wporg_username'] ) ) {
 			$sanitized['wporg_username'] = sanitize_user( $input['wporg_username'] );
 		}
@@ -356,7 +369,7 @@ class Cresume_Settings {
 		}
 
 		if ( isset( $input['columns'] ) ) {
-			$sanitized['columns'] = min( 4, max( 1, absint( $input['columns'] ) ) );
+			$sanitized['columns'] = min( 6, max( 1, absint( $input['columns'] ) ) );
 		}
 
 		$sanitized['compact'] = ! empty( $input['compact'] );
@@ -391,7 +404,7 @@ class Cresume_Settings {
 				'show_bio'    => ! empty( $in['github']['show_bio'] ),
 				'show_stats'  => ! empty( $in['github']['show_stats'] ),
 				'show_repos'  => ! empty( $in['github']['show_repos'] ),
-				'repos_count' => isset( $in['github']['repos_count'] ) ? min( 6, max( 0, absint( $in['github']['repos_count'] ) ) ) : 6,
+				'repos_count' => isset( $in['github']['repos_count'] ) ? min( 24, max( 0, absint( $in['github']['repos_count'] ) ) ) : 6,
 			);
 
 			foreach ( array( 'plugins', 'themes', 'photos', 'favorites', 'events', 'activity', 'translations' ) as $grid ) {
@@ -561,6 +574,10 @@ class Cresume_Settings {
 
 								<p class="cresume-actions cresume-actions--save">
 									<?php submit_button( __( 'Save all settings', 'contributor-resume' ), 'primary', 'submit', false ); ?>
+									<button type="submit" class="button cresume-restore-defaults"
+										name="<?php echo esc_attr( self::OPTION ); ?>[restore_defaults]" value="1">
+										<?php esc_html_e( 'Restore defaults', 'contributor-resume' ); ?>
+									</button>
 								</p>
 							</div>
 						<?php endif; ?>
@@ -672,7 +689,7 @@ class Cresume_Settings {
 			<div class="cresume-field cresume-field--inline">
 				<label for="cresume-columns"><?php esc_html_e( 'Grid columns', 'contributor-resume' ); ?></label>
 				<select id="cresume-columns" name="<?php echo esc_attr( $opt ); ?>[columns]">
-					<?php foreach ( array( 2, 3, 4 ) as $cols ) : ?>
+					<?php foreach ( range( 2, 6 ) as $cols ) : ?>
 						<option value="<?php echo esc_attr( $cols ); ?>" <?php selected( $settings['columns'], $cols ); ?>><?php echo esc_html( $cols ); ?></option>
 					<?php endforeach; ?>
 				</select>
@@ -753,11 +770,9 @@ class Cresume_Settings {
 					</div>
 					<span class="cresume-inline-field">
 						<label for="cresume-gh-repos"><?php esc_html_e( 'How many repos', 'contributor-resume' ); ?></label>
-						<select id="cresume-gh-repos" name="<?php echo esc_attr( $opt ); ?>[section_opts][github][repos_count]">
-							<?php for ( $i = 2; $i <= 6; $i++ ) : ?>
-								<option value="<?php echo esc_attr( $i ); ?>" <?php selected( (int) $gh['repos_count'], $i ); ?>><?php echo esc_html( $i ); ?></option>
-							<?php endfor; ?>
-						</select>
+						<input type="number" id="cresume-gh-repos" min="1" max="24"
+							name="<?php echo esc_attr( $opt ); ?>[section_opts][github][repos_count]"
+							value="<?php echo esc_attr( $gh['repos_count'] ); ?>" />
 					</span>
 				</fieldset>
 
@@ -868,7 +883,7 @@ class Cresume_Settings {
 				</button>
 			</p>
 			<p class="cresume-page-links" id="cresume-page-links"<?php echo $page_id ? '' : ' hidden'; ?>>
-				<a href="<?php echo esc_url( (string) get_edit_post_link( $page_id ) ); ?>" id="cresume-page-edit"><?php esc_html_e( 'Edit page', 'contributor-resume' ); ?></a>
+				<a href="<?php echo esc_url( (string) get_edit_post_link( $page_id ) ); ?>" id="cresume-page-edit" target="_blank" rel="noopener"><?php esc_html_e( 'Edit page', 'contributor-resume' ); ?></a>
 				<span aria-hidden="true">·</span>
 				<a href="<?php echo esc_url( (string) get_permalink( $page_id ) ); ?>" id="cresume-page-view" target="_blank" rel="noopener"><?php esc_html_e( 'View page', 'contributor-resume' ); ?></a>
 			</p>

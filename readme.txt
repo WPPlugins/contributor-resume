@@ -4,7 +4,7 @@ Tags: contributor, resume, cv, profile, curriculum
 Requires at least: 6.2
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.1.1
+Stable tag: 1.2.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -135,29 +135,22 @@ Reads your public GitHub profile and your most-starred public repositories.
 
 == Changelog ==
 
-= 1.1.1 =
-* Improved: When the Translations section lists only some of your locales, a discreet "Showing X of Y locales." line says so (you can raise the "Locales" count in the settings).
-* Fix: The Translations project count only added up the first locale; it now sums the contributed projects of every locale you translate into. Thanks to @masino1967 for the report!
-
-= 1.1.0 =
-* New: Events section — the WordCamps and meetups you spoke at, organized, volunteered at or attended, each with your role, read from your profile's public activity timeline.
-* New: Community section — the contributor teams you belong to and the languages you speak.
-* New: Favorites section — the plugins and themes you starred on WordPress.org.
-* New: Your profile's website, GitHub and Slack links show under the hero, and your @username now links to your WordPress.org profile.
-* New: Long bios collapse behind an accessible "Read more" toggle, the "WordPress origin story" from your profile joins the Bio section, and a discreet "Profile data updated X ago" line shows freshness.
-* Improved: Onboarding detects the GitHub username listed on your WordPress.org profile and fills it in automatically.
-* Improved: Choose how many items each section shows — events, activity, locales and every grid — from the settings, and section totals now link to the full list on your wordpress.org profile (with the little external arrow the profile itself uses).
-* Improved: In the customizer, the block shows its settings form right in the panel (classic-widget style) — the résumé itself appears in the site preview — and the block sidebar points to where per-section options live.
-* Improved: Every résumé link now carries rel="nofollow".
-* Fix: The Translations section could read the wrong profile panel, showing 1 locale instead of all of them and duplicating each row. Thanks to the user who reported it!
-* Fix: Core credits groups no longer show a raw "%s" placeholder (or an empty name) in the chip tooltip.
+= 1.2.0 =
+* New: Five for the Future — the Time commitment section shows a "Five for the Future" badge, and the companies that sponsor your contribution hours now link to their pledge pages, next to your weekly hours.
+* Improved: The grid columns setting now applies to every grid — plugins, themes, favorites, GitHub repositories and photos — and goes up to six columns.
+* Improved: The Events list and your translation locales now lay out in two columns on wider screens.
+* Improved: Your Polyglots coordination roles (GTE, PTE and locale managers) stand out as highlighted chips in the Translations section, whose title now links to your profile like the other sections.
+* Improved: Badges and chips (hero, teams, events, translation roles, version chips) now follow the corner-radius setting, so squaring the radius squares them too.
+* Improved: Choose exactly how many GitHub repositories to show, up to 24, as a free number like the other sections.
+* Improved: The photo lightbox now has previous/next controls, arrow-key navigation and a counter, and its buttons no longer pick up stray theme styling.
+* Improved: Settings — a "Restore defaults" button sits next to Save (your usernames, token and chosen page are kept), and the résumé page's "Edit" link opens in a new tab.
 
 For older changelog entries, please check the [changelog.txt](https://plugins.svn.wordpress.org/contributor-resume/trunk/changelog.txt) file
 
 == Upgrade Notice ==
 
-= 1.1.1 =
-The Translations project total now counts every locale, not just the first, and the list says "Showing X of Y locales" when trimmed. The data cache resets once on update.
+= 1.2.0 =
+Five for the Future badge with sponsor pledge links, two-column Events and locales, highlighted Polyglots roles, chips that follow the corner radius, and the columns setting now covers favorites, GitHub and photos (up to 6). The data cache resets once on update.
 
 == Support ==
 
