@@ -3,7 +3,7 @@
  * Plugin Name:       Contributor Résumé
  * Plugin URI:        https://servicios.ayudawp.com
  * Description:       Your WordPress contributor résumé — profile, badges, impact, plugins, translations, photos, support and GitHub, in one beautiful, always-up-to-date block.
- * Version:           1.2.0
+ * Version:           1.3.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Fernando Tellado
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Plugin constants.
-define( 'CRESUME_VERSION', '1.2.0' );
+define( 'CRESUME_VERSION', '1.3.0' );
 
 // Bump to invalidate every cache entry at once (envelope or data shape changes).
 // 2: 1.1.0 — new sections (community/events/favorites), fixed translations

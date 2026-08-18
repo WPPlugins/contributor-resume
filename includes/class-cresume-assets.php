@@ -29,6 +29,7 @@ class Cresume_Assets {
 	public function init() {
 		add_action( 'init', array( $this, 'register' ) );
 		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_editor' ) );
+		add_action( 'enqueue_block_assets', array( $this, 'enqueue_editor_canvas' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin' ) );
 	}
 
@@ -102,7 +103,27 @@ class Cresume_Assets {
 	}
 
 	/**
-	 * Block editor bundle: block UI + frontend styles for the preview.
+	 * Frontend styles inside the editor canvas.
+	 *
+	 * The post editor is iframed, and the iframe only collects what is
+	 * enqueued on `enqueue_block_assets`: styles added on
+	 * `enqueue_block_editor_assets` stay in the admin page, outside the
+	 * canvas, so the block preview would render without a single `--cvr-*`
+	 * token. WordPress 7.1 iframes the editor on every site, so this is the
+	 * only hook that reaches the preview. The frontend keeps loading the
+	 * stylesheet on demand from the renderer, hence the admin guard.
+	 */
+	public function enqueue_editor_canvas() {
+		if ( ! is_admin() ) {
+			return;
+		}
+
+		wp_enqueue_style( 'cresume-resume' );
+	}
+
+	/**
+	 * Block editor bundle: the block UI script, which belongs to the admin
+	 * page and not to the canvas (see enqueue_editor_canvas() for the styles).
 	 */
 	public function enqueue_editor() {
 		wp_enqueue_script(
@@ -131,7 +152,6 @@ class Cresume_Assets {
 			)
 		);
 
-		wp_enqueue_style( 'cresume-resume' );
 	}
 
 	/**

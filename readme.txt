@@ -2,9 +2,9 @@
 Contributors: fernandot, ayudawp
 Tags: contributor, resume, cv, profile, curriculum
 Requires at least: 6.2
-Tested up to: 7.0
+Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -135,22 +135,17 @@ Reads your public GitHub profile and your most-starred public repositories.
 
 == Changelog ==
 
-= 1.2.0 =
-* New: Five for the Future — the Time commitment section shows a "Five for the Future" badge, and the companies that sponsor your contribution hours now link to their pledge pages, next to your weekly hours.
-* Improved: The grid columns setting now applies to every grid — plugins, themes, favorites, GitHub repositories and photos — and goes up to six columns.
-* Improved: The Events list and your translation locales now lay out in two columns on wider screens.
-* Improved: Your Polyglots coordination roles (GTE, PTE and locale managers) stand out as highlighted chips in the Translations section, whose title now links to your profile like the other sections.
-* Improved: Badges and chips (hero, teams, events, translation roles, version chips) now follow the corner-radius setting, so squaring the radius squares them too.
-* Improved: Choose exactly how many GitHub repositories to show, up to 24, as a free number like the other sections.
-* Improved: The photo lightbox now has previous/next controls, arrow-key navigation and a counter, and its buttons no longer pick up stray theme styling.
-* Improved: Settings — a "Restore defaults" button sits next to Save (your usernames, token and chosen page are kept), and the résumé page's "Edit" link opens in a new tab.
+= 1.3.0 =
+* Improved: Every badge on your WordPress.org profile now carries its official colour, the full table of 63 badges straight from the profiles directory, instead of the six the plugin used to know. Dark mode lightens the two that were unreadable against a dark background.
+* Improved: Tested with WordPress 7.1.
+* Fix: The résumé rendered without any styling inside the block editor. WordPress 7.1 always iframes the editor, and the stylesheet was enqueued on a hook that never reaches the editor canvas, so the preview showed raw unstyled HTML.
 
 For older changelog entries, please check the [changelog.txt](https://plugins.svn.wordpress.org/contributor-resume/trunk/changelog.txt) file
 
 == Upgrade Notice ==
 
-= 1.2.0 =
-Five for the Future badge with sponsor pledge links, two-column Events and locales, highlighted Polyglots roles, chips that follow the corner radius, and the columns setting now covers favorites, GitHub and photos (up to 6). The data cache resets once on update.
+= 1.3.0 =
+Ready for WordPress 7.1. Fixes the block preview, which rendered unstyled in the editor now that WordPress always iframes it, and gives all 63 WordPress.org badges their official colour.
 
 == Support ==
 

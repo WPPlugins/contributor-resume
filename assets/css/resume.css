@@ -387,7 +387,7 @@
 	width: 8px;
 	height: 8px;
 	border-radius: 50%;
-	background: var(--cvr-accent);
+	background: var(--cvr-badge-color, var(--cvr-accent));
 	align-self: center;
 	flex-shrink: 0;
 }
@@ -398,15 +398,83 @@
 	font-variant-numeric: tabular-nums;
 }
 
-/* Badge families keep a hint of wp.org identity via the dot color. */
-.cvr-badge--code::before,
-.cvr-badge--core-contributor::before { background: #2271b1; }
-.cvr-badge--plugins::before,
-.cvr-badge--plugin-developer::before { background: #d63638; }
-.cvr-badge--photo-contributor::before { background: #00a32a; }
-.cvr-badge--support::before { background: #dba617; }
-.cvr-badge--organizer::before,
-.cvr-badge--speaker::before { background: #9b51e0; }
+/* Badge colours, the full official table from the WordPress.org profiles
+   theme (wp-content/themes/profiles.wordpress.org/style.css, GPL). Every
+   badge the directory hands out gets its own identity instead of falling
+   back to the accent colour; unknown or brand-new badges still do. */
+.cvr-badge--themes,
+.cvr-badge--themes-reviewer { --cvr-badge-color: rgb(78, 50, 136); }
+.cvr-badge--plugins,
+.cvr-badge--plugins-reviewer,
+.cvr-badge--plugin-developer { --cvr-badge-color: rgb(240, 103, 35); }
+.cvr-badge--community,
+.cvr-badge--community-contributor { --cvr-badge-color: rgb(17, 121, 157); }
+.cvr-badge--meta,
+.cvr-badge--meta-contributor { --cvr-badge-color: rgb(174, 173, 173); }
+.cvr-badge--code-committer,
+.cvr-badge--code,
+.cvr-badge--core-contributor { --cvr-badge-color: rgb(205, 0, 0); }
+.cvr-badge--support,
+.cvr-badge--support-contributor { --cvr-badge-color: rgb(51, 180, 206); }
+.cvr-badge--wordpress-tv,
+.cvr-badge--wordpress-tv-contributor { --cvr-badge-color: rgb(115, 173, 48); }
+.cvr-badge--organizer,
+.cvr-badge--speaker,
+.cvr-badge--wordcamp-volunteer { --cvr-badge-color: rgb(247, 173, 67); }
+.cvr-badge--accessibility,
+.cvr-badge--accessibility-contributor { --cvr-badge-color: rgb(17, 121, 157); }
+.cvr-badge--documentation,
+.cvr-badge--documentation-contributor { --cvr-badge-color: rgb(59, 114, 54); }
+.cvr-badge--mobile { --cvr-badge-color: rgb(251, 161, 108); }
+.cvr-badge--training,
+.cvr-badge--training-contributor { --cvr-badge-color: rgb(233, 192, 45); }
+.cvr-badge--translation-editor,
+.cvr-badge--translation-contributor { --cvr-badge-color: rgb(195, 34, 131); }
+.cvr-badge--design,
+.cvr-badge--design-contributor { --cvr-badge-color: rgb(238, 194, 106); }
+.cvr-badge--marketing,
+.cvr-badge--marketing-contributor { --cvr-badge-color: rgb(71, 190, 167); }
+.cvr-badge--media-corps-team,
+.cvr-badge--media-corps-contributor { --cvr-badge-color: rgb(19, 159, 148); }
+.cvr-badge--wp-cli,
+.cvr-badge--wp-cli-contributor { --cvr-badge-color: rgb(66, 66, 66); }
+.cvr-badge--hosting,
+.cvr-badge--hosting-contributor { --cvr-badge-color: rgb(83, 88, 166); }
+.cvr-badge--tide,
+.cvr-badge--tide-contributor { --cvr-badge-color: rgb(21, 38, 255); }
+.cvr-badge--security-team,
+.cvr-badge--security-contributor { --cvr-badge-color: rgb(0, 204, 58); }
+.cvr-badge--bbpress,
+.cvr-badge--bbpress-contributor { --cvr-badge-color: rgb(45, 142, 66); }
+.cvr-badge--test,
+.cvr-badge--test-contributor { --cvr-badge-color: rgb(0, 128, 128); }
+.cvr-badge--patterns-team,
+.cvr-badge--pattern-author { --cvr-badge-color: rgb(146, 75, 179); }
+.cvr-badge--photos-team,
+.cvr-badge--photo-contributor { --cvr-badge-color: rgb(203, 0, 240); }
+.cvr-badge--sustainability-team,
+.cvr-badge--sustainability-contributor { --cvr-badge-color: rgb(23, 127, 106); }
+.cvr-badge--playground,
+.cvr-badge--playground-contributor { --cvr-badge-color: rgb(56, 88, 233); }
+.cvr-badge--core-ai-team,
+.cvr-badge--core-ai-contributor { --cvr-badge-color: rgb(122, 0, 223); }
+.cvr-badge--buddypress,
+.cvr-badge--buddypress-contributor { --cvr-badge-color: rgb(216, 72, 0); }
+.cvr-badge--openverse,
+.cvr-badge--openverse-contributor { --cvr-badge-color: rgb(197, 43, 155); }
+.cvr-badge--performance-team,
+.cvr-badge--performance-contributor { --cvr-badge-color: rgb(0, 115, 170); }
+.cvr-badge--credits-graduate { --cvr-badge-color: rgb(174, 71, 242); }
+.cvr-badge--credits-mentor { --cvr-badge-color: rgb(174, 71, 242); }
+.cvr-badge--campus-connect-participant { --cvr-badge-color: rgb(56, 88, 233); }
+
+/* Two official colours are too dark to read against the dark surface: the
+   themes purple and the WP-CLI grey. Lightened just enough to stay
+   recognisable, since wp.org has no dark palette to copy. */
+.cvr-dark .cvr-badge--themes,
+.cvr-dark .cvr-badge--themes-reviewer { --cvr-badge-color: rgb(138, 110, 214); }
+.cvr-dark .cvr-badge--wp-cli,
+.cvr-dark .cvr-badge--wp-cli-contributor { --cvr-badge-color: rgb(150, 150, 150); }
 
 /* ==========================================================================
    Impact tiles
