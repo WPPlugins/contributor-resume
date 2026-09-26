@@ -1,7 +1,18 @@
-Contributor Résumé — Full changelog
+Contributor Résumé and Insights — Full changelog
 
 For each release, see the entries below. The latest version is always at the top.
 The current release notes also live in readme.txt under "== Changelog ==".
+
+= 1.4.0 =
+* New: Stats of the plugins and themes you publish on WordPress.org, in a new Stats tab next to the résumé settings and in the toolbar account menu. Off by default. Once on, it collects every day in the background downloads (with two years of history from the first day), active installs, version adoption, ratings, support threads, reviews, language packs and translations in progress.
+* New: Search keywords. Add the searches people use to find each plugin or theme, up to 10 each, and follow its position every day along with the top 10 of every search. The tags of your plugins are followed too, with the position and page in each tag page of WordPress.org.
+* New: A page for every plugin or theme, sortable tables, charts and alerts for open support threads, new releases, big changes in downloads, new reviews and plugins not tested with the current WordPress. The period, the type and the sorting you last used are remembered in your browser.
+* New: CSV export of the daily stats, the searches, the tags, the top of each search and the version adoption.
+* New: A dashboard widget each user sets up from Configure: which plugins or themes, which figures, the period, the order, the number of rows and the alerts, in four layouts.
+* New: A quick look at another author: today's figures and 90 days of downloads, up to three authors a day, as a snapshot that expires after 24 hours.
+* New: The stats follow the WordPress.org username of your résumé. The history of a previous username is kept and comes back if you switch back.
+* New: WP-CLI commands under `wp cresume stats`.
+* Fix: On multisite, deleting the plugin now removes its data from every site of the network, and deactivating it for the whole network clears the scheduled refresh of every site. Until now only the main site was cleaned.
 
 = 1.3.0 =
 * Improved: Every badge on your WordPress.org profile now carries its official colour, the full table of 63 badges straight from the profiles directory, instead of the six the plugin used to know. Dark mode lightens the two that were unreadable against a dark background.

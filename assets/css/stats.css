@@ -1,0 +1,927 @@
+/**
+ * Contributor Résumé — Stats screen.
+ *
+ * Builds on admin.css (cards, actions) and on core's components; colours are
+ * the wp-admin palette.
+ */
+
+.cresume-tabs {
+	margin-bottom: 16px;
+}
+
+.cresume-stats-main {
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+}
+
+.cresume-stats-offer,
+.cresume-stats-main > .cresume-card:only-child {
+	max-width: 760px;
+}
+
+.cresume-stats-sub {
+	color: #646970;
+	font-size: 13px;
+	font-weight: 400;
+}
+
+.cresume-stats-muted {
+	color: #8c8f94;
+}
+
+.cresume-stats-big {
+	font-size: 28px;
+	font-weight: 600;
+	line-height: 1.2;
+	margin: 4px 0 8px;
+}
+
+/* Toolbar: views, type, period, collect */
+
+.cresume-stats-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px 16px;
+}
+
+.cresume-stats-toolbar .subsubsub {
+	float: none;
+	margin: 0;
+}
+
+.cresume-stats-segments {
+	display: inline-flex;
+	flex-wrap: wrap;
+}
+
+.cresume-stats-segments .button {
+	border-radius: 0;
+	margin: 0 -1px 0 0;
+}
+
+.cresume-stats-segments .button:first-child {
+	border-radius: 3px 0 0 3px;
+}
+
+.cresume-stats-segments .button:last-child {
+	border-radius: 0 3px 3px 0;
+	margin-right: 0;
+}
+
+.cresume-stats-segments .button.is-current,
+.cresume-stats-segments .button.is-current:hover,
+.cresume-stats-segments .button.is-current:focus {
+	background: #2271b1;
+	border-color: #2271b1;
+	color: #fff;
+	position: relative;
+	z-index: 1;
+}
+
+.cresume-stats-collect {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin-left: auto;
+}
+
+.cresume-stats-progress {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+}
+
+.cresume-stats-progress[hidden] {
+	display: none;
+}
+
+.cresume-stats-progress progress {
+	width: 220px;
+	max-width: 100%;
+}
+
+.cresume-stats-collect-msg {
+	margin: 0;
+	color: #50575e;
+}
+
+.cresume-stats-collect-msg:empty {
+	display: none;
+}
+
+.cresume-stats-history.notice {
+	margin: 0;
+}
+
+/* Tiles */
+
+.cresume-stats-tiles {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+	gap: 14px;
+}
+
+.cresume-stats-tile {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 8px;
+	padding: 14px 16px;
+	min-width: 0;
+}
+
+.cresume-stats-tile__label {
+	color: #50575e;
+	font-size: 13px;
+}
+
+.cresume-stats-tile__value {
+	font-size: 26px;
+	font-weight: 600;
+	line-height: 1.2;
+	color: #1d2327;
+}
+
+.cresume-stats-tile__sub {
+	color: #646970;
+	font-size: 12px;
+}
+
+.cresume-stats-tile .cresume-spark {
+	margin-top: 4px;
+}
+
+/* Layout */
+
+.cresume-stats-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+	gap: 20px;
+	align-items: start;
+}
+
+.cresume-stats-grid--halves {
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.cresume-stats-main .cresume-card h2 .cresume-stats-sub {
+	margin-left: 8px;
+}
+
+.cresume-stats-h-link {
+	float: right;
+	font-size: 13px;
+	font-weight: 400;
+}
+
+.cresume-stats-table-card {
+	overflow-x: auto;
+}
+
+@media screen and (max-width: 1100px) {
+	.cresume-stats-grid,
+	.cresume-stats-grid--halves {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* Charts */
+
+.cresume-chart {
+	margin: 0;
+}
+
+.cresume-chart svg {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
+.cresume-chart-line {
+	fill: none;
+	stroke: #2271b1;
+	stroke-width: 2;
+	stroke-linejoin: round;
+}
+
+.cresume-chart-area {
+	fill: rgba(34, 113, 177, 0.1);
+}
+
+.cresume-chart-line--steps {
+	stroke: #996800;
+}
+
+.cresume-chart-area--steps {
+	fill: rgba(219, 166, 23, 0.12);
+}
+
+.cresume-chart-grid {
+	stroke: #f0f0f1;
+}
+
+.cresume-chart-axis {
+	stroke: #c3c4c7;
+}
+
+.cresume-chart-tick {
+	fill: #646970;
+	font-size: 11px;
+}
+
+.cresume-chart-dot {
+	fill: #2271b1;
+}
+
+.cresume-chart-dot--steps {
+	fill: #996800;
+}
+
+.cresume-chart-last {
+	fill: #1d2327;
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.cresume-chart-empty {
+	color: #646970;
+}
+
+.cresume-chart-data {
+	margin-top: 8px;
+}
+
+.cresume-chart-data summary {
+	cursor: pointer;
+	color: #2271b1;
+}
+
+.cresume-chart-data table {
+	margin-top: 8px;
+	max-width: 420px;
+}
+
+.cresume-chart-data[open] {
+	max-height: 360px;
+	overflow: auto;
+}
+
+.cresume-spark {
+	display: block;
+	overflow: visible;
+}
+
+.cresume-spark-line {
+	fill: none;
+	stroke: #2271b1;
+	stroke-width: 1.5;
+}
+
+.cresume-spark-area {
+	fill: rgba(34, 113, 177, 0.1);
+}
+
+.cresume-spark-dot {
+	fill: #2271b1;
+}
+
+/* Notes */
+
+.cresume-stats-alerts {
+	margin: 0;
+}
+
+.cresume-stats-alert {
+	display: flex;
+	gap: 10px;
+	padding: 10px 0;
+	margin: 0;
+	border-top: 1px solid #f0f0f1;
+}
+
+.cresume-stats-alert:first-child {
+	border-top: 0;
+	padding-top: 0;
+}
+
+.cresume-stats-alert__icon {
+	flex: 0 0 22px;
+	height: 22px;
+	border-radius: 50%;
+	text-align: center;
+	font-size: 12px;
+	font-weight: 700;
+	line-height: 22px;
+	background: #f0f6fc;
+	color: #2271b1;
+}
+
+.cresume-stats-alert--warn .cresume-stats-alert__icon {
+	background: #fcf9e8;
+	color: #996800;
+}
+
+.cresume-stats-alert--good .cresume-stats-alert__icon {
+	background: #edfaef;
+	color: #008a20;
+}
+
+.cresume-stats-alert--bad .cresume-stats-alert__icon {
+	background: #fcf0f1;
+	color: #d63638;
+}
+
+.cresume-stats-alert__body {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+.cresume-stats-alert__label {
+	color: #646970;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+/* Figures */
+
+.cresume-stats-delta--up {
+	color: #008a20;
+	font-weight: 600;
+}
+
+.cresume-stats-delta--down {
+	color: #d63638;
+	font-weight: 600;
+}
+
+.cresume-stats-chip {
+	display: inline-block;
+	padding: 1px 6px;
+	border-radius: 3px;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.6;
+	background: #f0f0f1;
+	color: #50575e;
+	white-space: nowrap;
+}
+
+.cresume-stats-chip--warn {
+	background: #fcf9e8;
+	color: #996800;
+	border: 1px solid #f0c33c;
+}
+
+.cresume-stats-chip--info {
+	background: #f0f6fc;
+	color: #2271b1;
+}
+
+.cresume-stats-tile .cresume-stats-chip {
+	align-self: flex-start;
+}
+
+/* Tables */
+
+.cresume-stats-table .column-name,
+.cresume-stats-table .column-keyword {
+	width: 26%;
+}
+
+.cresume-stats-table .column-item {
+	width: 24%;
+}
+
+.cresume-stats-table td {
+	vertical-align: middle;
+}
+
+.cresume-stats-item {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.cresume-stats-item > span {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.cresume-stats-icon {
+	flex: 0 0 32px;
+	width: 32px;
+	height: 32px;
+	border-radius: 4px;
+	object-fit: cover;
+}
+
+.cresume-stats-icon--empty {
+	background: #f0f0f1;
+}
+
+.cresume-stats-star {
+	color: #dba617;
+}
+
+.cresume-stats-meter {
+	display: inline-block;
+	width: 60px;
+	height: 6px;
+	border-radius: 3px;
+	background: #f0f0f1;
+	vertical-align: middle;
+	overflow: hidden;
+}
+
+.cresume-stats-meter > span {
+	display: block;
+	height: 100%;
+	background: #2271b1;
+}
+
+.cresume-stats-position.cresume-stats-top {
+	color: #008a20;
+}
+
+.cresume-stats-mini td,
+.cresume-stats-mini th {
+	padding: 6px 8px;
+}
+
+/* Item page */
+
+.cresume-stats-back {
+	margin: 0;
+}
+
+.cresume-stats-back a {
+	text-decoration: none;
+}
+
+.cresume-stats-item-head {
+	display: flex;
+	align-items: flex-start;
+	gap: 16px;
+}
+
+.cresume-stats-item-head img {
+	border-radius: 8px;
+}
+
+.cresume-stats-item-head h2 {
+	margin: 0 0 4px;
+	font-size: 20px;
+}
+
+.cresume-stats-item-head p {
+	margin: 0 0 4px;
+}
+
+.cresume-stats-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 14px;
+}
+
+.cresume-stats-stack {
+	display: flex;
+	height: 14px;
+	border-radius: 7px;
+	overflow: hidden;
+	background: #f0f0f1;
+}
+
+.cresume-stats-stack__seg {
+	display: block;
+	height: 100%;
+}
+
+.cresume-stats-stack__seg + .cresume-stats-stack__seg {
+	border-left: 2px solid #fff;
+}
+
+.cresume-stats-stack__seg--1 {
+	background: #135e96;
+}
+
+.cresume-stats-stack__seg--2 {
+	background: #2271b1;
+}
+
+.cresume-stats-stack__seg--3 {
+	background: #72aee6;
+}
+
+.cresume-stats-stack__seg--4 {
+	background: #9ec2e6;
+}
+
+.cresume-stats-stack__seg--other {
+	background: #c3c4c7;
+}
+
+.cresume-stats-legend {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+	gap: 6px 16px;
+	margin: 12px 0 0;
+}
+
+.cresume-stats-legend li {
+	margin: 0;
+}
+
+.cresume-stats-swatch {
+	display: inline-block;
+	width: 10px;
+	height: 10px;
+	border-radius: 2px;
+	margin-right: 4px;
+	border-left: 0;
+}
+
+.cresume-stats-bars {
+	margin: 0;
+}
+
+.cresume-stats-bars li {
+	display: grid;
+	grid-template-columns: 64px 1fr 40px;
+	align-items: center;
+	gap: 10px;
+	margin: 0 0 6px;
+}
+
+.cresume-stats-bars__track {
+	height: 8px;
+	border-radius: 4px;
+	background: #f0f0f1;
+	overflow: hidden;
+}
+
+.cresume-stats-bars__track > span {
+	display: block;
+	height: 100%;
+	background: #dba617;
+}
+
+.cresume-stats-bars__value {
+	text-align: right;
+}
+
+.cresume-stats-reviews {
+	margin: 0;
+}
+
+.cresume-stats-reviews li {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 4px 10px;
+	padding: 6px 0;
+	margin: 0;
+	border-top: 1px solid #f0f0f1;
+}
+
+.cresume-stats-reviews li:first-child {
+	border-top: 0;
+}
+
+.cresume-stats-stars {
+	margin-left: auto;
+	color: #dba617;
+	letter-spacing: 1px;
+	white-space: nowrap;
+}
+
+/* Keywords */
+
+.cresume-stats-kw-nav.subsubsub {
+	float: none;
+	margin: 0;
+}
+
+.cresume-stats-intro {
+	margin-top: 0;
+	max-width: 900px;
+}
+
+.cresume-stats-filter {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	margin: 0 0 12px;
+}
+
+.cresume-stats-kwbox {
+	margin: 0 0 16px;
+	padding: 12px 16px;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+	background: #f6f7f7;
+}
+
+.cresume-stats-kwbox h3 {
+	margin: 0 0 8px;
+	font-size: 14px;
+}
+
+.cresume-stats-kwbox .tagsdiv {
+	max-width: 620px;
+}
+
+.cresume-stats-kwbox .newtag {
+	width: 60%;
+	max-width: 360px;
+}
+
+.cresume-stats-suggestions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+}
+
+/* Collection and data */
+
+.cresume-stats-facts {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	gap: 6px 24px;
+	margin: 0 0 16px;
+}
+
+.cresume-stats-facts dt {
+	color: #50575e;
+}
+
+.cresume-stats-facts dd {
+	margin: 0;
+	font-weight: 600;
+}
+
+.cresume-stats-failures {
+	margin: 0 0 12px;
+}
+
+.cresume-stats-failures summary {
+	cursor: pointer;
+	color: #b32d2e;
+}
+
+.cresume-stats-failures ul {
+	margin: 8px 0 0 18px;
+	list-style: disc;
+}
+
+.cresume-stats-status .notice.inline {
+	margin: 0 0 16px;
+}
+
+.cresume-stats-off {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin-top: 12px;
+	padding-top: 12px;
+	border-top: 1px solid #f0f0f1;
+}
+
+.cresume-stats-off .button-link,
+.cresume-stats-danger summary {
+	color: #b32d2e;
+}
+
+.cresume-stats-export-form label {
+	display: inline-block;
+	min-width: 60px;
+	margin-right: 8px;
+}
+
+.cresume-stats-danger {
+	margin-top: 16px;
+	padding-top: 12px;
+	border-top: 1px solid #f0f0f1;
+}
+
+.cresume-stats-danger summary {
+	cursor: pointer;
+}
+
+@media screen and (max-width: 600px) {
+	.cresume-stats-collect {
+		margin-left: 0;
+	}
+
+	.cresume-stats-facts {
+		grid-template-columns: 1fr;
+		gap: 2px;
+	}
+
+	.cresume-stats-facts dd {
+		margin-bottom: 8px;
+	}
+
+	.cresume-stats-item-head {
+		flex-direction: column;
+	}
+}
+
+.cresume-stats-more summary {
+	cursor: pointer;
+	color: #2271b1;
+	padding: 8px 0 0;
+	border-top: 1px solid #f0f0f1;
+}
+
+/* Dashboard widget */
+
+.cresume-stats-widget .cresume-stats-widget__tiles {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 10px;
+	margin-bottom: 12px;
+}
+
+.cresume-stats-widget .cresume-stats-tile {
+	padding: 10px 12px;
+}
+
+.cresume-stats-widget .cresume-stats-tile__value {
+	font-size: 20px;
+}
+
+.cresume-stats-widget__h {
+	margin: 16px 0 6px;
+	color: #50575e;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.cresume-stats-widget__list {
+	margin: 0;
+}
+
+.cresume-stats-widget__list li {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 0;
+	padding: 7px 0;
+	border-top: 1px solid #f0f0f1;
+}
+
+.cresume-stats-widget__list li:first-child {
+	border-top: 0;
+}
+
+.cresume-stats-widget__main {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.cresume-stats-widget__main a {
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.cresume-stats-widget__main .cresume-stats-sub {
+	font-size: 12px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.cresume-stats-widget__trend {
+	flex: 0 0 64px;
+}
+
+.cresume-stats-widget__num {
+	display: flex;
+	flex: 0 0 auto;
+	flex-direction: column;
+	align-items: flex-end;
+	font-size: 12px;
+}
+
+.cresume-stats-widget__num strong {
+	font-size: 13px;
+}
+
+.cresume-stats-widget__head {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	margin-bottom: 12px;
+}
+
+.cresume-stats-widget__head > span {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.cresume-stats-widget__head a {
+	text-decoration: none;
+}
+
+.cresume-stats-widget .cresume-chart-data summary {
+	font-size: 12px;
+}
+
+.cresume-stats-widget__foot {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 10px;
+	margin: 16px -12px -12px;
+	padding: 10px 12px;
+	border-top: 1px solid #f0f0f1;
+}
+
+.cresume-stats-widget-form fieldset {
+	margin: 0 0 12px;
+}
+
+.cresume-stats-widget-form legend {
+	font-weight: 600;
+	margin-bottom: 4px;
+}
+
+.cresume-stats-widget-form .cresume-inline {
+	display: inline-block;
+	margin: 0 14px 4px 0;
+}
+
+.cresume-stats-widget-form__row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px 20px;
+}
+
+.cresume-stats-widget-form__row > span {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.cresume-stats-widget-form__pick {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 4px 12px;
+	max-height: 150px;
+	overflow: auto;
+	margin-top: 6px;
+	padding: 8px;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+}
+
+/* Author and quick look */
+
+.cresume-stats-author {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 6px 16px;
+	color: #50575e;
+}
+
+.cresume-stats-peek-form summary {
+	cursor: pointer;
+	color: #2271b1;
+}
+
+.cresume-stats-peek-form form {
+	margin-top: 8px;
+	max-width: 760px;
+}
+
+.cresume-stats-peek-form .description {
+	margin-top: 6px;
+}
+
+.cresume-stats-peek-banner.notice {
+	margin: 0;
+}
+
+.cresume-stats-reset {
+	font-size: 12px;
+	color: #646970;
+}

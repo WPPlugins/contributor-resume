@@ -39,6 +39,7 @@ class Cresume_Plugin {
 	 */
 	private function __construct() {
 		Cresume_Refresh::init();
+		Cresume_Stats::init();
 
 		( new Cresume_Assets() )->init();
 		( new Cresume_Block() )->init();
@@ -119,9 +120,46 @@ class Cresume_Plugin {
 
 	/**
 	 * Deactivation callback.
+	 *
+	 * Cron events are per site, so a network deactivation walks every site;
+	 * before 1.4.0 the other sites kept an orphan `cresume_refresh_tick`.
+	 *
+	 * @param bool $network_wide Whether the plugin is deactivated for the network.
 	 */
-	public static function deactivate() {
+	public static function deactivate( $network_wide = false ) {
+		if ( ! is_multisite() || ! $network_wide ) {
+			self::deactivate_site();
+			return;
+		}
+
+		$offset = 0;
+
+		do {
+			// get_sites() returns 100 unless told otherwise (class-wp-site-query.php:194).
+			$site_ids = get_sites(
+				array(
+					'fields' => 'ids',
+					'number' => 100,
+					'offset' => $offset,
+				)
+			);
+
+			foreach ( $site_ids as $site_id ) {
+				switch_to_blog( $site_id );
+				self::deactivate_site();
+				restore_current_blog();
+			}
+
+			$offset += 100;
+		} while ( 100 === count( $site_ids ) );
+	}
+
+	/**
+	 * Remove the scheduling artifacts of the current site. Data stays.
+	 */
+	private static function deactivate_site() {
 		wp_clear_scheduled_hook( Cresume_Refresh::CRON_HOOK );
 		delete_option( Cresume_Refresh::QUEUE_OPTION );
+		Cresume_Stats_Collector::unschedule_all();
 	}
 }

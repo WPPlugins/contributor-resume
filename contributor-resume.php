@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name:       Contributor Résumé
+ * Plugin Name:       Contributor Résumé and Insights
  * Plugin URI:        https://servicios.ayudawp.com
- * Description:       Your WordPress contributor résumé — profile, badges, impact, plugins, translations, photos, support and GitHub, in one beautiful, always-up-to-date block.
- * Version:           1.3.0
+ * Description:       Your WordPress.org contributor résumé in one always-current block, plus daily stats, search rankings and alerts for your plugins and themes.
+ * Version:           1.4.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Fernando Tellado
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Plugin constants.
-define( 'CRESUME_VERSION', '1.3.0' );
+define( 'CRESUME_VERSION', '1.4.0' );
 
 // Bump to invalidate every cache entry at once (envelope or data shape changes).
 // 2: 1.1.0 — new sections (community/events/favorites), fixed translations
@@ -89,6 +89,21 @@ require_once CRESUME_DIR . 'includes/sources/parsers/class-cresume-parser-bio.ph
 require_once CRESUME_DIR . 'includes/sources/parsers/class-cresume-parser-job.php';
 require_once CRESUME_DIR . 'includes/sources/parsers/class-cresume-parser-activity.php';
 
+// Stats module (off by default, per site).
+require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-schema.php';
+require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-store.php';
+require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-fetcher.php';
+require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-keywords.php';
+require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-collector.php';
+require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-peek.php';
+require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-query.php';
+require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-chart.php';
+require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-view.php';
+require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-export.php';
+require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-admin.php';
+require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-widget.php';
+require_once CRESUME_DIR . 'includes/stats/class-cresume-stats.php';
+
 // Product surface.
 require_once CRESUME_DIR . 'includes/class-cresume-settings.php';
 require_once CRESUME_DIR . 'includes/class-cresume-ajax.php';
@@ -109,5 +124,7 @@ Cresume_Plugin::get_instance();
 // WP-CLI commands.
 if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	require_once CRESUME_DIR . 'includes/class-cresume-cli.php';
+	require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-cli.php';
 	WP_CLI::add_command( 'cresume', 'Cresume_CLI' );
+	WP_CLI::add_command( 'cresume stats', 'Cresume_Stats_CLI' );
 }

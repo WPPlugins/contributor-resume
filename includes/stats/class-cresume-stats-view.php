@@ -1,0 +1,989 @@
+<?php
+/**
+ * Stats module: the views of the Stats screen.
+ *
+ * @package Contributor_Resume
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Overview, item and keywords views. Everything is printed here with its
+ * escaping at the point of output; the figures come from Cresume_Stats_Query.
+ * Names, tags, keyword labels and review titles are text written by other
+ * people or typed in the admin, and only ever reach the page through
+ * esc_html(), esc_attr() or esc_url().
+ */
+class Cresume_Stats_View {
+
+	/**
+	 * Overview: tiles, downloads chart, notes and the items table.
+	 *
+	 * @param array[] $items Items of the selected type.
+	 * @param array   $state View state.
+	 */
+	public static function overview( array $items, array $state ) {
+		$peek     = ! empty( $state['peek'] );
+		$rankings = $peek ? array() : Cresume_Stats_Query::rankings( Cresume_Stats_Store::KIND_SEARCH, $state['type'], $state['days'] );
+		$totals   = Cresume_Stats_Query::totals( $items, $rankings );
+		$period   = Cresume_Stats_Query::period_label( $state['days'] );
+		$is_theme = Cresume_Stats_Store::TYPE_THEME === $state['type'];
+
+		if ( ! $items ) {
+			self::empty_card( $is_theme ? __( 'No themes collected yet.', 'contributor-resume' ) : __( 'No plugins collected yet.', 'contributor-resume' ) );
+			return;
+		}
+		?>
+		<div class="cresume-stats-tiles">
+			<?php
+			self::tile(
+				__( 'Active installs', 'contributor-resume' ),
+				number_format_i18n( $totals['installs'] ) . '+',
+				__( 'Sum of the rounded figures on WordPress.org', 'contributor-resume' )
+			);
+
+			self::downloads_tile( $totals, $state['days'] );
+
+			if ( null !== $totals['rating'] ) {
+				self::tile(
+					__( 'Average rating', 'contributor-resume' ),
+					number_format_i18n( $totals['rating'], 2 ) . ' ★',
+					/* translators: %s: number of ratings */
+					sprintf( _n( 'Weighted by %s rating', 'Weighted by %s ratings', $totals['num_ratings'], 'contributor-resume' ), number_format_i18n( $totals['num_ratings'] ) )
+				);
+			}
+
+			if ( ! $is_theme && $totals['support_threads'] ) {
+				self::tile(
+					__( 'Support', 'contributor-resume' ),
+					/* translators: 1: resolved threads, 2: total threads */
+					sprintf( __( '%1$s of %2$s', 'contributor-resume' ), number_format_i18n( $totals['support_resolved'] ), number_format_i18n( $totals['support_threads'] ) ),
+					__( 'Threads resolved, last two months', 'contributor-resume' ),
+					$totals['support_threads'] - $totals['support_resolved']
+				);
+			}
+
+			if ( $totals['keywords'] ) {
+				self::tile(
+					__( 'Search', 'contributor-resume' ),
+					/* translators: %s: keywords at position 1 */
+					sprintf( __( '%s at #1', 'contributor-resume' ), number_format_i18n( $totals['first'] ) ),
+					/* translators: 1: keywords in the top 10, 2: tracked keywords */
+					sprintf( __( '%1$s in the top 10 · %2$s keywords', 'contributor-resume' ), number_format_i18n( $totals['top10'] ), number_format_i18n( $totals['keywords'] ) )
+				);
+			}
+
+			// A quick look does not read translations.
+			if ( ! $peek ) {
+				self::packs_tile( $totals, $items, $is_theme );
+			}
+			?>
+		</div>
+		<?php
+		self::overview_body( $items, $state, $totals, $period, $is_theme );
+	}
+
+	/**
+	 * Language packs tile.
+	 *
+	 * @param array   $totals   Totals.
+	 * @param array[] $items    Items.
+	 * @param bool    $is_theme Themes.
+	 */
+	private static function packs_tile( array $totals, array $items, $is_theme ) {
+		self::tile(
+			__( 'Language packs', 'contributor-resume' ),
+			number_format_i18n( $totals['packs'] ),
+			$is_theme
+				/* translators: %s: number of themes */
+				? sprintf( _n( 'Across %s theme', 'Across %s themes', count( $items ), 'contributor-resume' ), number_format_i18n( count( $items ) ) )
+				/* translators: %s: number of plugins */
+				: sprintf( _n( 'Across %s plugin', 'Across %s plugins', count( $items ), 'contributor-resume' ), number_format_i18n( count( $items ) ) )
+		);
+	}
+
+	/**
+	 * Chart, notes and table of the overview.
+	 *
+	 * @param array[] $items    Items.
+	 * @param array   $state    View state.
+	 * @param array   $totals   Totals.
+	 * @param string  $period   Period label.
+	 * @param bool    $is_theme Themes.
+	 */
+	private static function overview_body( array $items, array $state, array $totals, $period, $is_theme ) {
+		?>
+		<div class="cresume-stats-grid">
+			<section class="cresume-card cresume-stats-chart-card">
+				<h2>
+					<?php esc_html_e( 'Downloads per day', 'contributor-resume' ); ?>
+					<span class="cresume-stats-sub">
+						<?php
+						echo esc_html(
+							$state['days'] >= 364
+								/* translators: %s: period, e.g. "12 months" */
+								? sprintf( __( '7-day average · %s', 'contributor-resume' ), $period )
+								: $period
+						);
+						?>
+					</span>
+				</h2>
+				<?php
+				Cresume_Stats_Chart::area(
+					$totals['series'],
+					array(
+						/* translators: %s: period, e.g. "30 days" */
+						'title'   => sprintf( __( 'Downloads per day of all items, %s', 'contributor-resume' ), $period ),
+						'average' => $state['days'] >= 364,
+					)
+				);
+				?>
+			</section>
+
+			<section class="cresume-card cresume-stats-alerts-card">
+				<h2><?php esc_html_e( 'Needs attention', 'contributor-resume' ); ?></h2>
+				<?php self::alerts( Cresume_Stats_Query::alerts( $items, $state['type'], $state['days'] ) ); ?>
+			</section>
+		</div>
+
+		<section class="cresume-card cresume-stats-table-card">
+			<h2>
+				<?php
+				if ( ! empty( $state['peek'] ) ) {
+					$peek = Cresume_Stats_Peek::get();
+					echo esc_html(
+						$is_theme
+							/* translators: %s: WordPress.org username */
+							? sprintf( __( 'Themes by @%s', 'contributor-resume' ), $peek ? $peek['username'] : '' )
+							/* translators: %s: WordPress.org username */
+							: sprintf( __( 'Plugins by @%s', 'contributor-resume' ), $peek ? $peek['username'] : '' )
+					);
+				} else {
+					echo $is_theme ? esc_html__( 'Your themes', 'contributor-resume' ) : esc_html__( 'Your plugins', 'contributor-resume' );
+				}
+				?>
+				<span class="cresume-stats-sub">
+					<?php
+					/* translators: %s: period, e.g. "30 days" */
+					echo esc_html( sprintf( __( 'Downloads and change over %s.', 'contributor-resume' ), $period ) );
+					?>
+				</span>
+			</h2>
+			<?php
+			$table = new Cresume_Stats_Items_Table( array_values( $items ), $state );
+			$table->prepare_items();
+			$table->display();
+			?>
+		</section>
+		<?php
+	}
+
+	/**
+	 * One plugin or theme.
+	 *
+	 * @param array $item  Item.
+	 * @param array $state View state.
+	 */
+	public static function item( array $item, array $state ) {
+		$period   = Cresume_Stats_Query::period_label( $state['days'] );
+		$is_theme = Cresume_Stats_Store::TYPE_THEME === $state['type'];
+		$readings = array();
+
+		foreach ( Cresume_Stats_Store::readings_of_item( $item['id'] ) as $row ) {
+			$readings[ $row->day ] = (int) $row->installs;
+		}
+		?>
+		<p class="cresume-stats-back">
+			<a href="<?php echo esc_url( Cresume_Stats_Admin::view_url( $state, array( 'view' => 'overview' ) ) ); ?>">
+				<span aria-hidden="true">←</span>
+				<?php echo $is_theme ? esc_html__( 'All themes', 'contributor-resume' ) : esc_html__( 'All plugins', 'contributor-resume' ); ?>
+			</a>
+		</p>
+
+		<header class="cresume-stats-item-head">
+			<?php if ( $item['icon'] ) : ?>
+				<img src="<?php echo esc_url( $item['icon'] ); ?>" alt="" width="64" height="64" />
+			<?php endif; ?>
+			<div>
+				<h2><?php echo esc_html( $item['name'] ); ?></h2>
+				<p class="cresume-stats-sub"><?php echo esc_html( implode( ' · ', self::item_facts( $item ) ) ); ?></p>
+				<p class="cresume-stats-links">
+					<a href="<?php echo esc_url( $item['url'] ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'WordPress.org page', 'contributor-resume' ); ?></a>
+					<a href="<?php echo esc_url( $item['support_url'] ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Support forum', 'contributor-resume' ); ?></a>
+					<a href="<?php echo esc_url( $item['support_url'] . 'reviews/' ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Reviews', 'contributor-resume' ); ?></a>
+				</p>
+			</div>
+		</header>
+
+		<div class="cresume-stats-tiles">
+			<?php
+			self::tile(
+				__( 'Active installs', 'contributor-resume' ),
+				null === $item['installs'] ? '—' : number_format_i18n( $item['installs'] ) . '+',
+				__( 'Rounded by WordPress.org', 'contributor-resume' )
+			);
+
+			self::downloads_tile(
+				array(
+					'cur'    => $item['cur'],
+					'delta'  => $item['delta'],
+					'series' => $item['series'],
+				),
+				$state['days']
+			);
+
+			if ( null !== $item['downloaded'] ) {
+				self::tile(
+					__( 'All-time downloads', 'contributor-resume' ),
+					number_format_i18n( $item['downloaded'] ),
+					/* translators: %s: year the item was added to WordPress.org */
+					$item['added'] ? sprintf( __( 'Since %s', 'contributor-resume' ), substr( $item['added'], 0, 4 ) ) : ''
+				);
+			}
+
+			self::tile(
+				__( 'Rating', 'contributor-resume' ),
+				$item['num_ratings'] ? number_format_i18n( $item['rating'], 1 ) . ' ★' : '—',
+				/* translators: %s: number of ratings */
+				sprintf( _n( '%s rating', '%s ratings', $item['num_ratings'], 'contributor-resume' ), number_format_i18n( $item['num_ratings'] ) )
+			);
+
+			if ( ! $is_theme && null !== $item['support_threads'] ) {
+				self::tile(
+					__( 'Support', 'contributor-resume' ),
+					/* translators: 1: resolved threads, 2: total threads */
+					sprintf( __( '%1$s of %2$s', 'contributor-resume' ), number_format_i18n( (int) $item['support_resolved'] ), number_format_i18n( $item['support_threads'] ) ),
+					__( 'Resolved, last two months', 'contributor-resume' ),
+					$item['support_threads'] - (int) $item['support_resolved']
+				);
+			}
+
+			if ( ! $is_theme && 'ok' === $item['latest']['state'] ) {
+				self::tile(
+					__( 'On latest version', 'contributor-resume' ),
+					number_format_i18n( $item['latest']['share'], 1 ) . '%',
+					/* translators: %s: major.minor version */
+					sprintf( __( 'of sites run %s', 'contributor-resume' ), $item['latest']['key'] )
+				);
+			}
+			?>
+		</div>
+
+		<section class="cresume-card cresume-stats-chart-card">
+			<h2>
+				<?php esc_html_e( 'Downloads per day', 'contributor-resume' ); ?>
+				<span class="cresume-stats-sub"><?php echo esc_html( $period ); ?></span>
+			</h2>
+			<?php
+			Cresume_Stats_Chart::area(
+				$item['series'],
+				array(
+					/* translators: 1: plugin name, 2: period */
+					'title'   => sprintf( __( 'Downloads per day of %1$s, %2$s', 'contributor-resume' ), $item['name'], $period ),
+					'average' => $state['days'] >= 364,
+				)
+			);
+			?>
+		</section>
+
+		<div class="cresume-stats-grid cresume-stats-grid--halves">
+			<section class="cresume-card">
+				<h2><?php esc_html_e( 'Active installs', 'contributor-resume' ); ?></h2>
+				<?php
+				if ( count( $readings ) >= 2 ) {
+					Cresume_Stats_Chart::steps(
+						$readings,
+						/* translators: %s: plugin name */
+						array( 'title' => sprintf( __( 'Active installs of %s', 'contributor-resume' ), $item['name'] ) )
+					);
+				} else {
+					$first = $readings ? array_keys( $readings )[0] : '';
+					?>
+					<p class="cresume-stats-big"><?php echo null === $item['installs'] ? '—' : esc_html( number_format_i18n( $item['installs'] ) . '+' ); ?></p>
+					<p class="description">
+						<?php
+						printf(
+							/* translators: %s: date of the first reading */
+							esc_html__( 'First reading taken on %s. WordPress.org only publishes the current, rounded figure, so this chart grows from that day, one reading per day.', 'contributor-resume' ),
+							esc_html( $first ? Cresume_Stats_Query::date( $first ) : '—' )
+						);
+						?>
+					</p>
+					<?php
+				}
+				?>
+			</section>
+
+			<?php if ( ! $is_theme ) : ?>
+				<section class="cresume-card">
+					<h2>
+						<?php esc_html_e( 'Version adoption', 'contributor-resume' ); ?>
+						<span class="cresume-stats-sub"><?php esc_html_e( 'Share of active sites by version, last reading', 'contributor-resume' ); ?></span>
+					</h2>
+					<?php self::versions( $item ); ?>
+				</section>
+			<?php endif; ?>
+
+			<section class="cresume-card">
+				<h2>
+					<?php esc_html_e( 'Ratings', 'contributor-resume' ); ?>
+					<?php if ( $item['num_ratings'] ) : ?>
+						<span class="cresume-stats-sub">
+							<?php
+							/* translators: 1: average rating, 2: number of ratings */
+							echo esc_html( sprintf( _n( '%1$s average · %2$s rating', '%1$s average · %2$s ratings', $item['num_ratings'], 'contributor-resume' ), number_format_i18n( $item['rating'], 1 ), number_format_i18n( $item['num_ratings'] ) ) );
+							?>
+						</span>
+					<?php endif; ?>
+				</h2>
+				<?php self::rating_bars( $item ); ?>
+			</section>
+
+			<section class="cresume-card">
+				<h2>
+					<?php esc_html_e( 'Search positions', 'contributor-resume' ); ?>
+					<a class="cresume-stats-h-link" href="<?php echo esc_url( Cresume_Stats_Admin::view_url( $state, array( 'view' => 'keywords', 'kw' => 'searches', 'kwitem' => $item['id'] ) ) ); ?>"><?php esc_html_e( 'Edit keywords', 'contributor-resume' ); ?></a>
+				</h2>
+				<?php self::item_rankings( $item, Cresume_Stats_Query::rankings( Cresume_Stats_Store::KIND_SEARCH, $state['type'], $state['days'] ), false ); ?>
+			</section>
+
+			<section class="cresume-card">
+				<h2>
+					<?php esc_html_e( 'Translations', 'contributor-resume' ); ?>
+				</h2>
+				<?php self::translations( $item ); ?>
+			</section>
+
+			<section class="cresume-card">
+				<h2><?php esc_html_e( 'Latest reviews', 'contributor-resume' ); ?></h2>
+				<?php self::reviews( $item ); ?>
+			</section>
+
+			<?php if ( ! $is_theme ) : ?>
+				<section class="cresume-card">
+					<h2>
+						<?php esc_html_e( 'Tag pages', 'contributor-resume' ); ?>
+						<span class="cresume-stats-sub"><?php esc_html_e( 'Ordered by active installs, 20 per page', 'contributor-resume' ); ?></span>
+					</h2>
+					<?php self::item_rankings( $item, Cresume_Stats_Query::rankings( Cresume_Stats_Store::KIND_TAG, $state['type'], $state['days'] ), true ); ?>
+				</section>
+			<?php endif; ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Keywords view: searches or tag pages.
+	 *
+	 * @param array[] $items Items of the selected type.
+	 * @param array   $state View state.
+	 */
+	public static function keywords( array $items, array $state ) {
+		$is_theme = Cresume_Stats_Store::TYPE_THEME === $state['type'];
+		$tags     = 'tags' === $state['kw'] && ! $is_theme;
+		$kind     = $tags ? Cresume_Stats_Store::KIND_TAG : Cresume_Stats_Store::KIND_SEARCH;
+		$rows     = Cresume_Stats_Query::rankings( $kind, $state['type'], $state['days'] );
+		$searches = $tags ? Cresume_Stats_Query::rankings( Cresume_Stats_Store::KIND_SEARCH, $state['type'], $state['days'] ) : $rows;
+		$count    = count( array_unique( wp_list_pluck( $searches, 'keyword_id' ) ) );
+		$max      = Cresume_Stats_Collector::max_keywords_per_item( $state['type'] );
+
+		if ( $state['kwitem'] ) {
+			$rows = array_values(
+				array_filter(
+					$rows,
+					function ( $row ) use ( $state ) {
+						return $row['item_id'] === $state['kwitem'];
+					}
+				)
+			);
+		}
+
+		if ( $state['top10'] ) {
+			$rows = array_values(
+				array_filter(
+					$rows,
+					function ( $row ) {
+						return $row['position'] && $row['position'] <= 10;
+					}
+				)
+			);
+		}
+		?>
+		<?php if ( ! $is_theme ) : ?>
+			<ul class="subsubsub cresume-stats-kw-nav">
+				<li>
+					<a href="<?php echo esc_url( Cresume_Stats_Admin::view_url( $state, array( 'kw' => 'searches' ) ) ); ?>"<?php echo $tags ? '' : ' class="current" aria-current="page"'; ?>>
+						<?php esc_html_e( 'Searches', 'contributor-resume' ); ?>
+					</a> |
+				</li>
+				<li>
+					<a href="<?php echo esc_url( Cresume_Stats_Admin::view_url( $state, array( 'kw' => 'tags' ) ) ); ?>"<?php echo $tags ? ' class="current" aria-current="page"' : ''; ?>>
+						<?php esc_html_e( 'Tag pages', 'contributor-resume' ); ?>
+					</a>
+				</li>
+			</ul>
+		<?php endif; ?>
+
+		<section class="cresume-card cresume-stats-table-card">
+			<p class="cresume-stats-intro">
+				<?php
+				if ( $tags ) {
+					esc_html_e( 'Every tag of a plugin has its own page on WordPress.org, listed by active installs with 20 plugins per page, and search engines show page 1. Tags are checked once a week, because the order only moves when installs do.', 'contributor-resume' );
+				} else {
+					esc_html_e( 'Positions in the WordPress.org search, which is also the search of the plugin installer in wp-admin. One search gives the position of all your plugins at once.', 'contributor-resume' );
+				}
+				?>
+			</p>
+
+			<form method="get" action="<?php echo esc_url( admin_url( 'options-general.php' ) ); ?>" class="cresume-stats-filter">
+				<?php self::view_fields( $state, array( 'kwitem', 'top10', 'orderby', 'order' ) ); ?>
+				<label for="cresume-stats-kwitem" class="screen-reader-text"><?php esc_html_e( 'Plugin', 'contributor-resume' ); ?></label>
+				<select id="cresume-stats-kwitem" name="kwitem">
+					<option value="0"><?php echo $is_theme ? esc_html__( 'All themes', 'contributor-resume' ) : esc_html__( 'All plugins', 'contributor-resume' ); ?></option>
+					<?php foreach ( $items as $item ) : ?>
+						<option value="<?php echo esc_attr( $item['id'] ); ?>" <?php selected( $state['kwitem'], $item['id'] ); ?>><?php echo esc_html( Cresume_Stats_Query::short_name( $item['name'] ) ); ?></option>
+					<?php endforeach; ?>
+				</select>
+				<label class="cresume-inline">
+					<input type="checkbox" name="top10" value="1" <?php checked( $state['top10'] ); ?> />
+					<?php esc_html_e( 'Top 10 only', 'contributor-resume' ); ?>
+				</label>
+				<?php submit_button( __( 'Filter', 'contributor-resume' ), 'secondary', '', false ); ?>
+			</form>
+
+			<?php
+			if ( ! $tags && $state['kwitem'] && isset( $items[ $state['kwitem'] ] ) ) {
+				self::keyword_box( $items[ $state['kwitem'] ], $state, $max );
+			} elseif ( ! $tags ) {
+				?>
+				<p class="description">
+					<?php
+					printf(
+						/* translators: 1: search keywords tracked, 2: keywords allowed per plugin or theme */
+						esc_html__( '%1$s search keywords. Choose a plugin to add or remove its keywords, up to %2$s each.', 'contributor-resume' ),
+						esc_html( number_format_i18n( $count ) ),
+						esc_html( number_format_i18n( $max ) )
+					);
+					?>
+				</p>
+				<?php
+			}
+
+			$table = new Cresume_Stats_Rankings_Table( $rows, $state, $items, $tags );
+			$table->prepare_items();
+			$table->display();
+			?>
+		</section>
+		<?php
+	}
+
+	/**
+	 * The keywords box of one item: the tags box of the classic editor
+	 * (wp-admin/js/tags-box.js), with the textarea as the fallback without
+	 * JavaScript, and the plugin's tags as one-click suggestions.
+	 *
+	 * @param array $item  Item.
+	 * @param array $state View state.
+	 * @param int   $max   Keywords allowed for the item.
+	 */
+	private static function keyword_box( array $item, array $state, $max ) {
+		$labels  = Cresume_Stats_Keywords::labels_for_item( $item['id'] );
+		$count   = count( $labels );
+		$tracked = array();
+
+		foreach ( $labels as $label ) {
+			$tracked[ mb_strtolower( $label, 'UTF-8' ) ] = true;
+		}
+
+		$suggestions = array();
+
+		foreach ( (array) $item['tags'] as $tag_label ) {
+			if ( is_string( $tag_label ) && '' !== $tag_label && ! isset( $tracked[ mb_strtolower( $tag_label, 'UTF-8' ) ] ) ) {
+				$suggestions[] = $tag_label;
+			}
+		}
+
+		$box_id = 'cresume-kw-' . (int) $item['id'];
+		?>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="cresume-stats-kwbox" data-tagsdiv="<?php echo esc_attr( $box_id ); ?>">
+			<input type="hidden" name="action" value="cresume_stats_keywords_save" />
+			<input type="hidden" name="item" value="<?php echo esc_attr( $item['id'] ); ?>" />
+			<input type="hidden" name="days" value="<?php echo esc_attr( $state['days'] ); ?>" />
+			<?php wp_nonce_field( 'cresume_stats_keywords' ); ?>
+
+			<h3>
+				<?php
+				/* translators: %s: plugin name */
+				echo esc_html( sprintf( __( 'Search keywords for %s', 'contributor-resume' ), Cresume_Stats_Query::short_name( $item['name'] ) ) );
+				?>
+			</h3>
+
+			<div class="tagsdiv" id="<?php echo esc_attr( $box_id ); ?>">
+				<div class="jaxtag">
+					<div class="nojs-tags hide-if-js">
+						<label for="tax-input-<?php echo esc_attr( $box_id ); ?>"><?php esc_html_e( 'Keywords, separated by commas', 'contributor-resume' ); ?></label>
+						<p><textarea name="keywords" rows="3" cols="40" class="the-tags" id="tax-input-<?php echo esc_attr( $box_id ); ?>" aria-describedby="new-tag-<?php echo esc_attr( $box_id ); ?>-desc"><?php echo esc_textarea( implode( ', ', $labels ) ); ?></textarea></p>
+					</div>
+					<div class="ajaxtag hide-if-no-js">
+						<label class="screen-reader-text" for="new-tag-<?php echo esc_attr( $box_id ); ?>"><?php esc_html_e( 'Add a keyword', 'contributor-resume' ); ?></label>
+						<input type="text" id="new-tag-<?php echo esc_attr( $box_id ); ?>" class="newtag form-input-tip" size="24" autocomplete="off" aria-describedby="new-tag-<?php echo esc_attr( $box_id ); ?>-desc" value="" />
+						<input type="button" class="button tagadd" value="<?php esc_attr_e( 'Add', 'contributor-resume' ); ?>" />
+					</div>
+					<p class="howto" id="new-tag-<?php echo esc_attr( $box_id ); ?>-desc">
+						<?php
+						printf(
+							/* translators: 1: keywords of this plugin, 2: keywords allowed per plugin or theme */
+							esc_html__( 'Separate with commas. %1$s of %2$s keywords for this one.', 'contributor-resume' ),
+							esc_html( number_format_i18n( $count ) ),
+							esc_html( number_format_i18n( $max ) )
+						);
+						?>
+					</p>
+				</div>
+				<ul class="tagchecklist" role="list"></ul>
+			</div>
+
+			<?php if ( $suggestions ) : ?>
+				<p class="cresume-stats-suggestions hide-if-no-js">
+					<span class="cresume-stats-sub"><?php esc_html_e( 'Its tags, as a starting point:', 'contributor-resume' ); ?></span>
+					<?php foreach ( $suggestions as $suggestion ) : ?>
+						<button type="button" class="button button-small cresume-stats-suggest"><?php echo esc_html( $suggestion ); ?></button>
+					<?php endforeach; ?>
+				</p>
+			<?php endif; ?>
+
+			<?php submit_button( __( 'Save keywords', 'contributor-resume' ), 'primary', 'submit', false ); ?>
+			<span class="description"><?php esc_html_e( 'New keywords are checked right away.', 'contributor-resume' ); ?></span>
+		</form>
+		<?php
+	}
+
+	/**
+	 * Hidden fields that keep the view in a GET form.
+	 *
+	 * @param array    $state View state.
+	 * @param string[] $skip  Fields the form sets itself.
+	 */
+	private static function view_fields( array $state, array $skip ) {
+		foreach ( Cresume_Stats_Admin::view_args( $state ) as $name => $value ) {
+			if ( ! in_array( $name, $skip, true ) ) {
+				printf( '<input type="hidden" name="%1$s" value="%2$s" />', esc_attr( $name ), esc_attr( $value ) );
+			}
+		}
+	}
+
+	/**
+	 * One tile.
+	 *
+	 * @param string $label Label.
+	 * @param string $value Big figure.
+	 * @param string $sub   Line below.
+	 * @param int    $open  Open threads (support tiles).
+	 */
+	private static function tile( $label, $value, $sub, $open = 0 ) {
+		?>
+		<div class="cresume-stats-tile">
+			<span class="cresume-stats-tile__label"><?php echo esc_html( $label ); ?></span>
+			<span class="cresume-stats-tile__value"><?php echo esc_html( $value ); ?></span>
+			<?php if ( '' !== $sub ) : ?>
+				<span class="cresume-stats-tile__sub"><?php echo esc_html( $sub ); ?></span>
+			<?php endif; ?>
+			<?php if ( $open > 0 ) : ?>
+				<span class="cresume-stats-chip cresume-stats-chip--warn">
+					<?php
+					/* translators: %d: open support threads */
+					echo esc_html( sprintf( _n( '%d open', '%d open', $open, 'contributor-resume' ), $open ) );
+					?>
+				</span>
+			<?php endif; ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Downloads tile with change and sparkline.
+	 *
+	 * @param array $figures cur, delta, series.
+	 * @param int   $days    Period.
+	 */
+	private static function downloads_tile( array $figures, $days ) {
+		$period = Cresume_Stats_Query::period_label( $days );
+		?>
+		<div class="cresume-stats-tile">
+			<span class="cresume-stats-tile__label">
+				<?php
+				/* translators: %s: period, e.g. "30 days" */
+				echo esc_html( sprintf( __( 'Downloads · %s', 'contributor-resume' ), $period ) );
+				?>
+			</span>
+			<span class="cresume-stats-tile__value"><?php echo esc_html( number_format_i18n( $figures['cur'] ) ); ?></span>
+			<span class="cresume-stats-tile__sub">
+				<?php
+				if ( null !== $figures['delta'] ) {
+					echo wp_kses( self::delta_cell( $figures['delta'] ), self::allowed_delta() );
+					echo ' ';
+					/* translators: %s: period, e.g. "30 days" */
+					echo esc_html( sprintf( __( 'vs previous %s', 'contributor-resume' ), $period ) );
+				} else {
+					esc_html_e( 'No earlier period to compare with', 'contributor-resume' );
+				}
+				?>
+			</span>
+			<?php Cresume_Stats_Chart::spark( $figures['series'], 150, 28, __( 'Downloads per day', 'contributor-resume' ) ); ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Tags the change cell uses.
+	 *
+	 * @return array
+	 */
+	private static function allowed_delta() {
+		return array(
+			'span' => array(
+				'class'       => true,
+				'aria-hidden' => true,
+			),
+		);
+	}
+
+	/**
+	 * Notes list.
+	 *
+	 * @param array[] $alerts  Notes.
+	 * @param int     $visible Notes shown before «Show more» (0 = all).
+	 */
+	public static function alerts( array $alerts, $visible = 8 ) {
+		if ( ! $alerts ) {
+			echo '<p class="description">' . esc_html__( 'Nothing needs your attention.', 'contributor-resume' ) . '</p>';
+			return;
+		}
+
+		// Authors with many plugins get dozens of notes: the first ones show,
+		// the rest wait behind a disclosure.
+		if ( $visible > 0 && count( $alerts ) > $visible ) {
+			self::alerts( array_slice( $alerts, 0, $visible ), 0 );
+			$more = array_slice( $alerts, $visible );
+			?>
+			<details class="cresume-stats-more">
+				<summary>
+					<?php
+					/* translators: %s: number of further notes */
+					echo esc_html( sprintf( _n( 'Show %s more', 'Show %s more', count( $more ), 'contributor-resume' ), number_format_i18n( count( $more ) ) ) );
+					?>
+				</summary>
+				<?php self::alerts( $more, 0 ); ?>
+			</details>
+			<?php
+			return;
+		}
+
+		$icons = array(
+			'warn' => '!',
+			'info' => 'i',
+			'good' => '▲',
+			'bad'  => '▼',
+		);
+		?>
+		<ul class="cresume-stats-alerts">
+			<?php foreach ( $alerts as $alert ) : ?>
+				<li class="cresume-stats-alert cresume-stats-alert--<?php echo esc_attr( $alert['kind'] ); ?>">
+					<span class="cresume-stats-alert__icon" aria-hidden="true"><?php echo esc_html( isset( $icons[ $alert['kind'] ] ) ? $icons[ $alert['kind'] ] : '•' ); ?></span>
+					<span class="cresume-stats-alert__body">
+						<span class="cresume-stats-alert__label"><?php echo esc_html( $alert['label'] ); ?></span>
+						<?php if ( $alert['url'] ) : ?>
+							<a href="<?php echo esc_url( $alert['url'] ); ?>" target="_blank" rel="noopener"><?php echo esc_html( $alert['title'] ); ?></a>
+						<?php else : ?>
+							<strong><?php echo esc_html( $alert['title'] ); ?></strong>
+						<?php endif; ?>
+						<span><?php echo esc_html( $alert['text'] ); ?></span>
+					</span>
+				</li>
+			<?php endforeach; ?>
+		</ul>
+		<?php
+	}
+
+	/**
+	 * Version adoption as a stacked bar and its legend.
+	 *
+	 * @param array $item Item.
+	 */
+	private static function versions( array $item ) {
+		if ( ! $item['versions'] ) {
+			echo '<p class="description">' . esc_html__( 'WordPress.org publishes no version stats for this plugin yet (it needs more active installs).', 'contributor-resume' ) . '</p>';
+			return;
+		}
+
+		$index = 0;
+		?>
+		<div class="cresume-stats-stack" aria-hidden="true">
+			<?php foreach ( $item['versions'] as $version => $share ) : ?>
+				<span class="cresume-stats-stack__seg cresume-stats-stack__seg--<?php echo esc_attr( 'other' === $version ? 'other' : (string) min( 4, ++$index ) ); ?>" style="width:<?php echo esc_attr( number_format( min( 100, max( 0, (float) $share ) ), 2, '.', '' ) ); ?>%"></span>
+			<?php endforeach; ?>
+		</div>
+		<ul class="cresume-stats-legend">
+			<?php
+			$index = 0;
+			foreach ( $item['versions'] as $version => $share ) :
+				$is_other = 'other' === $version;
+				?>
+				<li>
+					<span class="cresume-stats-swatch cresume-stats-stack__seg--<?php echo esc_attr( $is_other ? 'other' : (string) min( 4, ++$index ) ); ?>" aria-hidden="true"></span>
+					<strong><?php echo $is_other ? esc_html__( 'Other', 'contributor-resume' ) : esc_html( $version ); ?></strong>
+					<?php echo esc_html( number_format_i18n( (float) $share, 1 ) . '%' ); ?>
+					<?php if ( ! $is_other && (string) $version === $item['latest']['key'] ) : ?>
+						<span class="cresume-stats-chip cresume-stats-chip--info"><?php esc_html_e( 'latest', 'contributor-resume' ); ?></span>
+					<?php endif; ?>
+				</li>
+			<?php endforeach; ?>
+		</ul>
+		<?php if ( 'released' === $item['latest']['state'] ) : ?>
+			<p class="description">
+				<?php
+				/* translators: %s: major.minor version */
+				echo esc_html( sprintf( __( 'Version %s is not listed yet. Adoption shows up once WordPress.org counts it.', 'contributor-resume' ), $item['latest']['key'] ) );
+				?>
+			</p>
+		<?php endif; ?>
+		<?php
+	}
+
+	/**
+	 * Ratings by stars.
+	 *
+	 * @param array $item Item.
+	 */
+	private static function rating_bars( array $item ) {
+		if ( ! $item['num_ratings'] ) {
+			echo '<p class="description">' . esc_html__( 'No ratings yet.', 'contributor-resume' ) . '</p>';
+			return;
+		}
+
+		$max = max( 1, max( array_map( 'intval', $item['ratings'] ) ) );
+		?>
+		<ul class="cresume-stats-bars">
+			<?php for ( $stars = 5; $stars >= 1; $stars-- ) : ?>
+				<?php $count = isset( $item['ratings'][ $stars ] ) ? (int) $item['ratings'][ $stars ] : 0; ?>
+				<li>
+					<span class="cresume-stats-bars__label">
+						<?php
+						/* translators: %d: number of stars */
+						echo esc_html( sprintf( _n( '%d star', '%d stars', $stars, 'contributor-resume' ), $stars ) );
+						?>
+					</span>
+					<span class="cresume-stats-bars__track"><span style="width:<?php echo esc_attr( number_format( $count / $max * 100, 1, '.', '' ) ); ?>%"></span></span>
+					<span class="cresume-stats-bars__value"><?php echo esc_html( number_format_i18n( $count ) ); ?></span>
+				</li>
+			<?php endfor; ?>
+		</ul>
+		<?php
+	}
+
+	/**
+	 * Search keywords or tag pages of one item.
+	 *
+	 * @param array   $item     Item.
+	 * @param array[] $rankings Rankings of the type.
+	 * @param bool    $tags     Tag pages.
+	 */
+	private static function item_rankings( array $item, array $rankings, $tags ) {
+		$rows = array_values(
+			array_filter(
+				$rankings,
+				function ( $row ) use ( $item ) {
+					return $row['item_id'] === $item['id'];
+				}
+			)
+		);
+
+		if ( ! $rows ) {
+			echo '<p class="description">' . ( $tags ? esc_html__( 'No tag pages checked yet.', 'contributor-resume' ) : esc_html__( 'No search keywords for this plugin yet.', 'contributor-resume' ) ) . '</p>';
+			return;
+		}
+
+		usort(
+			$rows,
+			function ( $a, $b ) {
+				$pa = null === $a['position'] ? 2000 : ( 0 === $a['position'] ? 1000 : $a['position'] );
+				$pb = null === $b['position'] ? 2000 : ( 0 === $b['position'] ? 1000 : $b['position'] );
+				return $pa <=> $pb;
+			}
+		);
+		?>
+		<table class="widefat striped cresume-stats-mini">
+			<thead>
+				<tr>
+					<th scope="col"><?php echo $tags ? esc_html__( 'Tag', 'contributor-resume' ) : esc_html__( 'Keyword', 'contributor-resume' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Position', 'contributor-resume' ); ?></th>
+					<th scope="col"><?php echo $tags ? esc_html__( 'Plugins with this tag', 'contributor-resume' ) : esc_html__( 'Results', 'contributor-resume' ); ?></th>
+					<th scope="col"><?php echo $tags ? esc_html__( 'Active installs for page 1', 'contributor-resume' ) : esc_html__( '#1 today', 'contributor-resume' ); ?></th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php foreach ( $rows as $row ) : ?>
+					<tr>
+						<td><?php echo esc_html( $row['label'] ); ?></td>
+						<td>
+							<strong><?php echo esc_html( self::position_text( $row['position'] ) ); ?></strong>
+							<?php if ( $tags && $row['page'] ) : ?>
+								<span class="cresume-stats-sub">
+									<?php
+									/* translators: %d: page number */
+									echo esc_html( sprintf( __( 'page %d', 'contributor-resume' ), $row['page'] ) );
+									?>
+								</span>
+							<?php endif; ?>
+						</td>
+						<td><?php echo null === $row['results'] ? '—' : esc_html( number_format_i18n( $row['results'] ) ); ?></td>
+						<td>
+							<?php
+							if ( $tags ) {
+								echo null === $row['page_one'] ? esc_html__( 'Everyone fits', 'contributor-resume' ) : esc_html( number_format_i18n( $row['page_one'] ) . '+' );
+							} elseif ( $row['leader_own'] ) {
+								esc_html_e( 'You', 'contributor-resume' );
+							} else {
+								echo esc_html( '' !== $row['leader'] ? $row['leader'] : '—' );
+							}
+							?>
+						</td>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+		<?php
+	}
+
+	/**
+	 * Language packs and locales in progress.
+	 *
+	 * @param array $item Item.
+	 */
+	private static function translations( array $item ) {
+		$project = 'https://translate.wordpress.org/projects/' . ( Cresume_Stats_Store::TYPE_THEME === $item['type'] ? 'wp-themes/' : 'wp-plugins/' ) . rawurlencode( $item['slug'] ) . '/';
+		?>
+		<p class="cresume-stats-big"><?php echo null === $item['packs'] ? '—' : esc_html( number_format_i18n( $item['packs'] ) ); ?></p>
+		<p class="description">
+			<?php
+			esc_html_e( 'Locales with a language pack, the translations WordPress installs by itself.', 'contributor-resume' );
+
+			if ( $item['partial'] ) {
+				echo ' ';
+				/* translators: %s: number of locales */
+				echo esc_html( sprintf( _n( '%s more at 50%% or more, without a pack yet.', '%s more at 50%% or more, without a pack yet.', $item['partial'], 'contributor-resume' ), number_format_i18n( $item['partial'] ) ) );
+			}
+			?>
+		</p>
+		<p><a href="<?php echo esc_url( $project ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Translation project', 'contributor-resume' ); ?></a></p>
+		<?php
+	}
+
+	/**
+	 * Latest reviews.
+	 *
+	 * @param array $item Item.
+	 */
+	private static function reviews( array $item ) {
+		if ( ! $item['reviews'] ) {
+			echo '<p class="description">' . esc_html__( 'No reviews read yet.', 'contributor-resume' ) . '</p>';
+			return;
+		}
+		?>
+		<ul class="cresume-stats-reviews">
+			<?php foreach ( array_slice( $item['reviews'], 0, 5 ) as $review ) : ?>
+				<?php
+				$stars = isset( $review['stars'] ) ? min( 5, max( 0, (int) $review['stars'] ) ) : 0;
+				$link  = isset( $review['link'] ) ? (string) $review['link'] : '';
+				$title = isset( $review['title'] ) && '' !== $review['title'] ? (string) $review['title'] : __( '(no title)', 'contributor-resume' );
+				?>
+				<li>
+					<span class="cresume-stats-sub"><?php echo esc_html( isset( $review['date'] ) ? Cresume_Stats_Query::date( $review['date'] ) : '' ); ?></span>
+					<?php if ( 0 === strpos( $link, 'https://wordpress.org/support/topic/' ) ) : ?>
+						<a href="<?php echo esc_url( $link ); ?>" target="_blank" rel="noopener"><?php echo esc_html( $title ); ?></a>
+					<?php else : ?>
+						<span><?php echo esc_html( $title ); ?></span>
+					<?php endif; ?>
+					<span class="cresume-stats-stars" role="img" aria-label="<?php /* translators: %d: stars */ echo esc_attr( sprintf( _n( '%d star', '%d stars', $stars, 'contributor-resume' ), $stars ) ); ?>"><?php echo esc_html( str_repeat( '★', $stars ) . str_repeat( '☆', 5 - $stars ) ); ?></span>
+				</li>
+			<?php endforeach; ?>
+		</ul>
+		<?php
+	}
+
+	/**
+	 * Facts line of an item header.
+	 *
+	 * @param array $item Item.
+	 * @return string[]
+	 */
+	private static function item_facts( array $item ) {
+		$facts = array();
+
+		if ( '' !== $item['version'] ) {
+			/* translators: %s: version number */
+			$facts[] = sprintf( __( 'Version %s', 'contributor-resume' ), $item['version'] );
+		}
+
+		if ( $item['added'] ) {
+			/* translators: %s: date */
+			$facts[] = sprintf( __( 'Added %s', 'contributor-resume' ), Cresume_Stats_Query::date( $item['added'] ) );
+		}
+
+		if ( $item['last_updated'] ) {
+			/* translators: %s: human time difference, e.g. "3 days" */
+			$facts[] = sprintf( __( 'Updated %s ago', 'contributor-resume' ), human_time_diff( strtotime( $item['last_updated'] . ' UTC' ) ) );
+		}
+
+		if ( '' !== $item['tested'] ) {
+			/* translators: %s: WordPress version */
+			$facts[] = sprintf( __( 'Tested up to %s', 'contributor-resume' ), $item['tested'] );
+		}
+
+		return $facts;
+	}
+
+	/**
+	 * Arrow and percentage of a change, or a dash.
+	 *
+	 * @param float|null $delta Change in %.
+	 * @return string HTML.
+	 */
+	public static function delta_cell( $delta ) {
+		if ( null === $delta ) {
+			return '<span class="cresume-stats-muted">—</span>';
+		}
+
+		return sprintf(
+			'<span class="cresume-stats-delta cresume-stats-delta--%1$s"><span aria-hidden="true">%2$s</span> %3$s</span>',
+			$delta >= 0 ? 'up' : 'down',
+			$delta >= 0 ? '▲' : '▼',
+			esc_html( Cresume_Stats_Query::signed_percent( $delta ) )
+		);
+	}
+
+	/**
+	 * «#4» or «>100».
+	 *
+	 * @param int|null $position Position (0 = not in the first 100).
+	 * @return string
+	 */
+	public static function position_text( $position ) {
+		if ( null === $position ) {
+			return '—';
+		}
+
+		return 0 === $position ? '>100' : '#' . $position;
+	}
+
+	/**
+	 * A card with a single message.
+	 *
+	 * @param string $message Message.
+	 */
+	private static function empty_card( $message ) {
+		echo '<div class="cresume-card"><p>' . esc_html( $message ) . '</p></div>';
+	}
+}

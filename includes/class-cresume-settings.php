@@ -254,6 +254,17 @@ class Cresume_Settings {
 			)
 		);
 
+		if ( Cresume_Stats::enabled() ) {
+			$wp_admin_bar->add_node(
+				array(
+					'id'     => 'cresume-stats',
+					'parent' => 'user-actions',
+					'title'  => __( 'WordPress.org stats', 'contributor-resume' ),
+					'href'   => Cresume_Stats_Admin::page_url(),
+				)
+			);
+		}
+
 		if ( $logout ) {
 			$wp_admin_bar->remove_node( 'logout' );
 			$wp_admin_bar->add_node( (array) $logout );
@@ -419,6 +430,9 @@ class Cresume_Settings {
 		if ( ! self::$suppress_side_effects && $sanitized['wporg_username'] && $sanitized['wporg_username'] !== $current['wporg_username'] ) {
 			Cresume_Refresh::warm_up( $sanitized['wporg_username'], $sanitized['github_username'] );
 			Cresume_Refresh::kick();
+
+			// Stats follow the résumé author (no-op when stats are off).
+			Cresume_Stats::follow_author( $sanitized['wporg_username'] );
 		}
 
 		return $sanitized;
@@ -487,6 +501,12 @@ class Cresume_Settings {
 		?>
 		<div class="wrap cresume-wrap">
 			<h1><?php echo esc_html( get_admin_page_title() ); ?></h1>
+
+			<?php
+			if ( $configured ) {
+				Cresume_Stats_Admin::render_tabs( 'resume' );
+			}
+			?>
 
 			<?php if ( ! $configured ) : ?>
 				<p class="cresume-intro">

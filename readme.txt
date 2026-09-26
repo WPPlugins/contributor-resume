@@ -1,14 +1,14 @@
-=== Contributor Résumé ===
+=== Contributor Résumé and Insights ===
 Contributors: fernandot, ayudawp
-Tags: contributor, resume, cv, profile, curriculum
+Tags: contributor, resume, stats, analytics, rank tracker
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.4.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Your WordPress.org contributor résumé — plugins, translations, photos, core props and more — in one beautiful, always-current block.
+Your WordPress.org contributor résumé in one always-current block, plus plugin analytics and keyword rank tracking for your plugins and themes.
 
 == Description ==
 
@@ -51,6 +51,24 @@ Your visitors never wait. All data is fetched once, cached locally as a snapshot
 * A live preview in the settings, with desktop and mobile views
 * Fully theme-overridable templates and documented CSS variables
 
+**Plugin analytics and keyword rank tracking for plugin and theme developers**
+
+If you publish plugins or themes on WordPress.org, turn on the Stats tab and it becomes your own analytics dashboard: a daily record of your plugins and themes, read from the public WordPress.org APIs in the background. No account, no API key and no external service: the data is stored in your own database.
+
+* Downloads per day, with two years of history from the first day
+* Active installs, version adoption, ratings and support threads
+* Language packs and the translations still in progress
+* The latest reviews
+* Keyword rank tracking in the WordPress.org search: add the searches people use to find each plugin or theme (up to 10 each) and follow its position every day, along with the top 10 of every search
+* Tag pages: the position and page of each plugin in its tags on WordPress.org
+* Alerts for what needs you: open support threads, new releases, big changes in downloads, new reviews and plugins not yet tested with the current WordPress
+* A page for every plugin or theme, sortable tables and charts, with the view you last used remembered in your browser
+* CSV export of every view
+* A dashboard widget each user sets up: which plugins or themes, which figures, the period, the order and the alerts
+* A quick look at the stats of any other author, up to three a day
+
+The stats are off by default. Installs, version adoption and search positions have no public history, so they are recorded from the day you turn them on. The collection runs in the background in small batches, and public pages never wait for it.
+
 **Good for people, search engines and AI**
 
 A well-structured, always-current contributor page is proof of your work — for readers, for search, and increasingly for AI assistants that read structured pages.
@@ -61,6 +79,7 @@ A well-structured, always-current contributor page is proof of your work — for
 2. Open Contributor Résumé from the account menu in the toolbar (top right), or from the Settings link next to the plugin on the Plugins screen.
 3. Type your WordPress.org username (and, optionally, your GitHub username) and press "Check & build my résumé".
 4. Press "Create my résumé page", or add the "Contributor Résumé" block (or the `[contributor_resume]` shortcode) to any page.
+5. Optionally, open the Stats tab next to the résumé settings and press "Start collecting stats" to track your plugins and themes.
 
 == Frequently Asked Questions ==
 
@@ -90,11 +109,35 @@ Both. Use the block in the editor and Site Editor, or the `[contributor_resume]`
 
 = Can I manage it from WP-CLI? =
 
-Yes. `wp cresume refresh` rebuilds your résumé snapshot, `wp cresume status` shows the per-source cache state, and `wp cresume clear-cache` empties it (one source or all). Handy on staging or in scripted setups.
+Yes. `wp cresume refresh` rebuilds your résumé snapshot, `wp cresume status` shows the per-source cache state, and `wp cresume clear-cache` empties it (one source or all). For the stats, `wp cresume stats status` shows the state of the collection, `wp cresume stats collect` runs it, and `wp cresume stats keyword-add`, `keyword-remove` and `keywords` manage the search keywords. Handy on staging or in scripted setups.
+
+= Where do the stats come from, and how often are they collected? =
+
+From the public WordPress.org APIs: the plugin and theme directories, the download and version stats, the translations and the review feeds of the support forums. They are collected once a day, in the background, and "Collect now" in the Stats tab runs the collection on demand. Downloads come with two years of history. Installs, version adoption and search positions start on the day you turn the stats on, because WordPress.org only publishes their current value. On multisite, each site keeps its own stats.
+
+= Can I track where my plugin ranks in the WordPress.org search? =
+
+Yes. Add up to 10 search keywords to each plugin or theme in the Stats tab, and every day the plugin checks where it appears in the WordPress.org search for each one, along with the top 10 of every search. The tags of your plugins are tracked too, with your position and page in each tag.
+
+= Do I need an account with an external analytics service? =
+
+No. The stats are read directly from the public WordPress.org APIs and stored in your own database. There is no sign-up, no API key and no third-party dashboard, and every view can be exported to CSV.
+
+= How many plugins, themes and keywords are tracked? =
+
+Up to 50 plugins and 50 themes (the ones with the most active installs), and up to 10 search keywords per plugin or theme. Developers can change these limits with the `cresume_stats_max_items` and `cresume_stats_max_keywords` filters.
+
+= Can I see the stats of another author? =
+
+Yes, with a quick look: today's figures and the last 90 days of downloads of any WordPress.org author. It is a snapshot, limited to three different authors a day. It is not kept as history, not exported and not shown in the widget, and it expires after 24 hours. Your own stats keep being collected meanwhile.
+
+= What happens to the stats if I change my WordPress.org username? =
+
+They follow the username of your résumé. The plugins and themes of the previous username stop being tracked, but their history stays and comes back if you switch back.
 
 = What happens when I uninstall it? =
 
-By default it cleans up after itself: its settings and cached data are removed when you delete the plugin. If you'd rather keep them for a future reinstall, enable "Keep settings and cached data when the plugin is deleted" in the Advanced settings first.
+By default it cleans up after itself: its settings, cached data and stats history are removed when you delete the plugin, on every site of a network. If you'd rather keep them for a future reinstall, enable "Keep settings and cached data when the plugin is deleted" in the Advanced settings first.
 
 == Screenshots ==
 
@@ -112,9 +155,11 @@ Contributor Résumé builds your résumé from your own public contribution data
 
 Reads your public contributor data to build the résumé: your profile page (name, avatar, badges, impact, team focus, community teams and languages, releases, translations, favorites, hours, bio and recent activity), your profile's public activity timeline (the profiles.wordpress.org admin-ajax endpoint, used to list the events you took part in), the Plugins and Themes directories, the Core credits API, the Photo Directory and your support-forum profile.
 
-* What is sent, and when: the WordPress.org username you configure, requested from your server when the résumé is first built and when it is refreshed in the background. As with any HTTP request, your site's IP address is visible to the service. No data about your visitors is sent.
-* When a visitor views the page, their browser loads images (your avatar, plugin and theme icons, and your photos) directly from WordPress.org and Gravatar.
-* Endpoints: https://profiles.wordpress.org/, https://api.wordpress.org/ (plugins, themes and core credits), https://wordpress.org/photos/ and https://wordpress.org/support/.
+Only when you turn on the Stats tab, it also reads the public figures of the plugins and themes of that username: the Plugins and Themes directories (including the searches you add as keywords and the tag pages of your plugins), the download and version stats, the translations API and translate.wordpress.org, and the review feeds of the support forums. A quick look at another author reads the same public data for that author.
+
+* What is sent, and when: the WordPress.org username you configure, requested from your server when the résumé is first built and when it is refreshed in the background. With the stats on, also the slugs of your plugins and themes and the search keywords you add, once a day in the background or when you press "Collect now", and the username you type for a quick look. As with any HTTP request, your site's IP address is visible to the service. No data about your visitors is sent.
+* When a visitor views the page, their browser loads images (your avatar, plugin and theme icons, and your photos) directly from WordPress.org and Gravatar. The Stats screen and the dashboard widget load plugin icons and theme screenshots from WordPress.org in the same way.
+* Endpoints: https://profiles.wordpress.org/, https://api.wordpress.org/ (plugins, themes, core credits, stats and translations), https://translate.wordpress.org/api/, https://wordpress.org/photos/ and https://wordpress.org/support/ (including the review feeds).
 * Privacy policy: https://wordpress.org/about/privacy/
 
 **Gravatar** (operated by Automattic Inc.)
@@ -135,17 +180,25 @@ Reads your public GitHub profile and your most-starred public repositories.
 
 == Changelog ==
 
-= 1.3.0 =
-* Improved: Every badge on your WordPress.org profile now carries its official colour, the full table of 63 badges straight from the profiles directory, instead of the six the plugin used to know. Dark mode lightens the two that were unreadable against a dark background.
-* Improved: Tested with WordPress 7.1.
-* Fix: The résumé rendered without any styling inside the block editor. WordPress 7.1 always iframes the editor, and the stylesheet was enqueued on a hook that never reaches the editor canvas, so the preview showed raw unstyled HTML.
+= 1.4.0 =
+New Stats tab: daily downloads, installs, versions, ratings, reviews, translations and search positions of your plugins and themes, with alerts, CSV export and a dashboard widget. Off by default.
+
+* New: Stats of the plugins and themes you publish on WordPress.org, in a new Stats tab next to the résumé settings and in the toolbar account menu. Off by default. Once on, it collects every day in the background downloads (with two years of history from the first day), active installs, version adoption, ratings, support threads, reviews, language packs and translations in progress.
+* New: Search keywords. Add the searches people use to find each plugin or theme, up to 10 each, and follow its position every day along with the top 10 of every search. The tags of your plugins are followed too, with the position and page in each tag page of WordPress.org.
+* New: A page for every plugin or theme, sortable tables, charts and alerts for open support threads, new releases, big changes in downloads, new reviews and plugins not tested with the current WordPress. The period, the type and the sorting you last used are remembered in your browser.
+* New: CSV export of the daily stats, the searches, the tags, the top of each search and the version adoption.
+* New: A dashboard widget each user sets up from Configure: which plugins or themes, which figures, the period, the order, the number of rows and the alerts, in four layouts.
+* New: A quick look at another author: today's figures and 90 days of downloads, up to three authors a day, as a snapshot that expires after 24 hours.
+* New: The stats follow the WordPress.org username of your résumé. The history of a previous username is kept and comes back if you switch back.
+* New: WP-CLI commands under `wp cresume stats`.
+* Fix: On multisite, deleting the plugin now removes its data from every site of the network, and deactivating it for the whole network clears the scheduled refresh of every site. Until now only the main site was cleaned.
 
 For older changelog entries, please check the [changelog.txt](https://plugins.svn.wordpress.org/contributor-resume/trunk/changelog.txt) file
 
 == Upgrade Notice ==
 
-= 1.3.0 =
-Ready for WordPress 7.1. Fixes the block preview, which rendered unstyled in the editor now that WordPress always iframes it, and gives all 63 WordPress.org badges their official colour.
+= 1.4.0 =
+New Stats tab: daily downloads, installs, versions, ratings, reviews, translations and search positions of your plugins and themes, with alerts, CSV export and a dashboard widget. Off by default.
 
 == Support ==
 
