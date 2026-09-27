@@ -925,3 +925,209 @@
 	font-size: 12px;
 	color: #646970;
 }
+
+/* Head of a card with its Configure disclosure */
+
+.cresume-stats-card-head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.cresume-stats-config {
+	position: relative;
+	font-size: 13px;
+}
+
+.cresume-stats-config > summary {
+	cursor: pointer;
+	color: #2271b1;
+	list-style: none;
+}
+
+.cresume-stats-config > summary::-webkit-details-marker {
+	display: none;
+}
+
+.cresume-stats-config[open] > form {
+	position: absolute;
+	top: calc(100% + 6px);
+	right: 0;
+	z-index: 10;
+	min-width: 240px;
+	padding: 12px 14px;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	border-radius: 6px;
+	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.cresume-stats-config fieldset label,
+.cresume-stats-config form > label {
+	display: block;
+	margin: 0 0 8px;
+}
+
+.cresume-stats-config select {
+	margin-left: 6px;
+}
+
+/* Overview: the notes are as tall as the chart and scroll inside */
+
+.cresume-stats-grid--chart {
+	align-items: stretch;
+}
+
+.cresume-stats-alerts-card {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+}
+
+.cresume-stats-alerts-scroll {
+	flex: 1 1 0;
+	min-height: 0;
+	contain: size;
+	overflow-y: auto;
+}
+
+/* Collection and export: both cards as tall as the taller one */
+
+.cresume-stats-footer {
+	align-items: stretch;
+}
+
+/* Boxes of one plugin or theme: core meta boxes in two columns that stack on their own */
+
+.cresume-stats-boxes {
+	display: flex;
+	gap: 20px;
+	align-items: flex-start;
+}
+
+.cresume-stats-boxes .postbox-container {
+	float: none;
+	flex: 1 1 0;
+	width: auto;
+	min-width: 0;
+}
+
+.cresume-stats-boxes .meta-box-sortables {
+	min-height: 60px;
+}
+
+.cresume-stats-boxes .meta-box-sortables.empty-container {
+	border: 2px dashed #c3c4c7;
+	border-radius: 8px;
+}
+
+.cresume-stats-boxes .postbox {
+	margin-bottom: 20px;
+	border-radius: 8px;
+}
+
+.cresume-stats-boxes .postbox .inside {
+	margin: 0;
+	padding: 4px 16px 16px;
+}
+
+.cresume-stats-box-tools {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 16px;
+	margin: 0 0 10px;
+	font-size: 13px;
+}
+
+.cresume-stats-box-sub {
+	margin: 0 0 10px;
+}
+
+/* Figure of the nearest day on hover */
+
+.cresume-chart {
+	position: relative;
+}
+
+.cresume-chart-guide {
+	stroke: #8c8f94;
+	stroke-width: 1;
+	stroke-dasharray: 3 3;
+	pointer-events: none;
+}
+
+.cresume-chart-hover {
+	fill: #fff;
+	stroke: #2271b1;
+	stroke-width: 2;
+	pointer-events: none;
+}
+
+.cresume-chart--steps .cresume-chart-hover {
+	stroke: #996800;
+}
+
+.cresume-chart-tip {
+	position: absolute;
+	z-index: 5;
+	padding: 4px 8px;
+	border-radius: 4px;
+	background: #1d2327;
+	color: #fff;
+	font-size: 12px;
+	line-height: 1.4;
+	white-space: nowrap;
+	pointer-events: none;
+	transform: translate(-50%, calc(-100% - 12px));
+}
+
+.cresume-chart-tip.is-start {
+	transform: translate(-12px, calc(-100% - 12px));
+}
+
+.cresume-chart-tip.is-end {
+	transform: translate(calc(-100% + 12px), calc(-100% - 12px));
+}
+
+.cresume-chart-tip[hidden] {
+	display: none;
+}
+
+@media screen and (max-width: 1100px) {
+	.cresume-stats-alerts-scroll {
+		flex: none;
+		contain: none;
+		overflow: visible;
+	}
+
+	.cresume-stats-boxes {
+		flex-direction: column;
+		align-items: stretch;
+	}
+}
+
+/* Widget settings: the list only matters with «Only the ones I pick». Hidden,
+   not disabled, so the picks already made are sent and kept. */
+
+.cresume-stats-widget-form fieldset:has(input[value="all"]:checked) .cresume-stats-widget-form__pick {
+	display: none;
+}
+
+/* Back link and the selector of another plugin or theme, on one line */
+
+div.cresume-stats-back {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.cresume-stats-switcher {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0;
+}

@@ -323,10 +323,11 @@ class Cresume_Stats_Widget {
 				<div class="cresume-stats-widget-form__pick">
 					<?php foreach ( $items as $item ) : ?>
 						<label>
-							<input type="checkbox" name="<?php echo esc_attr( $name ); ?>[picked][]" value="<?php echo esc_attr( $item->id ); ?>" <?php checked( 'all' === $config['scope'] || in_array( (int) $item->id, array_map( 'intval', (array) $config['picked'] ), true ) ); ?> />
+							<input type="checkbox" name="<?php echo esc_attr( $name ); ?>[picked][]" value="<?php echo esc_attr( $item->id ); ?>" <?php checked( in_array( (int) $item->id, array_map( 'intval', (array) $config['picked'] ), true ) ); ?> />
 							<?php echo esc_html( Cresume_Stats_Query::short_name( $item->name ) ); ?>
 						</label>
 					<?php endforeach; ?>
+					<p class="description"><?php esc_html_e( 'With none picked, the widget shows all of them.', 'contributor-resume' ); ?></p>
 				</div>
 			</fieldset>
 

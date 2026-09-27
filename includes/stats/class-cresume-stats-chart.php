@@ -15,7 +15,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Every attribute is printed through esc_attr() and every text through
  * esc_html(): numbers are formatted to one decimal before, and the only text
  * is dates and figures. Each chart carries its data as a table in a
- * <details>, for screen readers and for anyone who wants the numbers.
+ * <details>, for screen readers and for anyone who wants the numbers, and its
+ * points in a data-points attribute (JSON through esc_attr()) for the figure
+ * shown on hover, which stats.js prints with textContent only.
  */
 class Cresume_Stats_Chart {
 
@@ -167,8 +169,20 @@ class Cresume_Stats_Chart {
 
 		$labels = self::x_labels( $days, $iw );
 		$id     = 'cresume-chart-' . ( ++self::$count );
+		$points = array();
+
+		foreach ( $days as $i => $day ) {
+			$label = Cresume_Stats_Query::date( $day ) . ' · ' . number_format_i18n( $series[ $day ] );
+
+			if ( $args['average'] ) {
+				/* translators: %s: average downloads per day over the last 7 days */
+				$label .= ' · ' . sprintf( __( '7-day average: %s', 'contributor-resume' ), number_format_i18n( $plot[ $day ] ) );
+			}
+
+			$points[] = array( (float) self::num( $x( $i ) ), (float) self::num( $y( $values[ $i ] ) ), $label );
+		}
 		?>
-		<figure class="cresume-chart <?php echo esc_attr( $args['class'] ); ?>">
+		<figure class="cresume-chart <?php echo esc_attr( $args['class'] ); ?>" data-points="<?php echo esc_attr( (string) wp_json_encode( $points ) ); ?>" data-top="<?php echo esc_attr( self::num( $upper ) ); ?>" data-bottom="<?php echo esc_attr( self::num( $base ) ); ?>">
 			<svg viewBox="0 0 <?php echo esc_attr( self::WIDTH ); ?> <?php echo esc_attr( self::HEIGHT ); ?>" role="img" aria-labelledby="<?php echo esc_attr( $id ); ?>-title" preserveAspectRatio="xMidYMid meet" focusable="false">
 				<title id="<?php echo esc_attr( $id ); ?>-title"><?php echo esc_html( $args['title'] ); ?></title>
 				<?php for ( $tick = 0; $tick <= $top + 0.001; $tick += $step ) : ?>
@@ -217,18 +231,34 @@ class Cresume_Stats_Chart {
 	 * between readings, because the figure only changes when WordPress.org
 	 * republishes it.
 	 *
-	 * @param array $readings Y-m-d => value, in order.
-	 * @param array $args     title.
+	 * The axis spans the period asked for (from, to), not only the days with
+	 * readings: a plugin tracked since last week shows its line at the right
+	 * end of a 30-day chart. carry is the reading before the period, drawn from
+	 * its first day, because the figure holds until the next reading.
+	 *
+	 * @param array $readings Y-m-d => value, in order, within the period.
+	 * @param array $args     title, from and to (Y-m-d), carry (int|null).
 	 */
 	public static function steps( array $readings, array $args ) {
-		$args = wp_parse_args( $args, array( 'title' => '' ) );
+		$args = wp_parse_args(
+			$args,
+			array(
+				'title' => '',
+				'from'  => '',
+				'to'    => '',
+				'carry' => null,
+			)
+		);
 		$days = array_keys( $readings );
 		$n    = count( $days );
 
-		$first = strtotime( $days[0] . ' 00:00:00 UTC' );
-		$span  = max( 1, ( strtotime( $days[ $n - 1 ] . ' 00:00:00 UTC' ) - $first ) / DAY_IN_SECONDS );
+		$start = ( '' !== $args['from'] && $args['from'] < $days[0] ) ? $args['from'] : $days[0];
+		$end   = ( '' !== $args['to'] && $args['to'] > $days[ $n - 1 ] ) ? $args['to'] : $days[ $n - 1 ];
+		$carry = ( null !== $args['carry'] && $start < $days[0] ) ? (int) $args['carry'] : null;
+		$first = strtotime( $start . ' 00:00:00 UTC' );
+		$span  = max( 1, ( strtotime( $end . ' 00:00:00 UTC' ) - $first ) / DAY_IN_SECONDS );
 
-		list( $top, $step ) = self::nice_scale( max( $readings ) );
+		list( $top, $step ) = self::nice_scale( max( null === $carry ? $readings : array_merge( array_values( $readings ), array( $carry ) ) ) );
 
 		$left  = 46;
 		$right = 64;
@@ -247,6 +277,11 @@ class Cresume_Stats_Chart {
 		$line = '';
 		$prev = null;
 
+		if ( null !== $carry ) {
+			$line = 'M' . self::num( $x( $start ) ) . ' ' . self::num( $y( $carry ) ) . ' ';
+			$prev = $carry;
+		}
+
 		foreach ( $readings as $day => $value ) {
 			$line .= null === $prev
 				? 'M' . self::num( $x( $day ) ) . ' ' . self::num( $y( $value ) ) . ' '
@@ -255,11 +290,22 @@ class Cresume_Stats_Chart {
 		}
 
 		$last_day = $days[ $n - 1 ];
-		$area     = $line . 'V' . self::num( $base ) . ' H' . self::num( $x( $days[0] ) ) . ' Z';
-		$labels   = self::x_labels( $days, $iw );
+		$area     = $line . 'V' . self::num( $base ) . ' H' . self::num( $x( null !== $carry ? $start : $days[0] ) ) . ' Z';
+		$axis     = array();
+
+		for ( $t = $first; $t <= $first + $span * DAY_IN_SECONDS; $t += DAY_IN_SECONDS ) {
+			$axis[] = gmdate( 'Y-m-d', (int) $t );
+		}
+
+		$labels = self::x_labels( $axis, $iw );
 		$id       = 'cresume-chart-' . ( ++self::$count );
+		$points   = array();
+
+		foreach ( $readings as $day => $value ) {
+			$points[] = array( (float) self::num( $x( $day ) ), (float) self::num( $y( $value ) ), Cresume_Stats_Query::date( $day ) . ' · ' . number_format_i18n( $value ) . '+' );
+		}
 		?>
-		<figure class="cresume-chart cresume-chart--steps">
+		<figure class="cresume-chart cresume-chart--steps" data-points="<?php echo esc_attr( (string) wp_json_encode( $points ) ); ?>" data-top="<?php echo esc_attr( self::num( $upper ) ); ?>" data-bottom="<?php echo esc_attr( self::num( $base ) ); ?>">
 			<svg viewBox="0 0 <?php echo esc_attr( self::WIDTH ); ?> <?php echo esc_attr( self::HEIGHT ); ?>" role="img" aria-labelledby="<?php echo esc_attr( $id ); ?>-title" preserveAspectRatio="xMidYMid meet" focusable="false">
 				<title id="<?php echo esc_attr( $id ); ?>-title"><?php echo esc_html( $args['title'] ); ?></title>
 				<?php for ( $tick = 0; $tick <= $top + 0.001; $tick += $step ) : ?>
@@ -269,7 +315,7 @@ class Cresume_Stats_Chart {
 				<path class="cresume-chart-area cresume-chart-area--steps" d="<?php echo esc_attr( $area ); ?>" />
 				<path class="cresume-chart-line cresume-chart-line--steps" d="<?php echo esc_attr( $line ); ?>" />
 				<?php foreach ( $labels as $index => $label ) : ?>
-					<text class="cresume-chart-tick" x="<?php echo esc_attr( self::num( $x( $days[ $index ] ) ) ); ?>" y="<?php echo esc_attr( self::num( self::HEIGHT - 6 ) ); ?>" text-anchor="<?php echo esc_attr( $label[1] ); ?>"><?php echo esc_html( $label[0] ); ?></text>
+					<text class="cresume-chart-tick" x="<?php echo esc_attr( self::num( $x( $axis[ $index ] ) ) ); ?>" y="<?php echo esc_attr( self::num( self::HEIGHT - 6 ) ); ?>" text-anchor="<?php echo esc_attr( $label[1] ); ?>"><?php echo esc_html( $label[0] ); ?></text>
 				<?php endforeach; ?>
 				<circle class="cresume-chart-dot cresume-chart-dot--steps" cx="<?php echo esc_attr( self::num( $x( $last_day ) ) ); ?>" cy="<?php echo esc_attr( self::num( $y( $readings[ $last_day ] ) ) ); ?>" r="3.5" />
 				<text class="cresume-chart-last" x="<?php echo esc_attr( self::num( $x( $last_day ) + 8 ) ); ?>" y="<?php echo esc_attr( self::num( $y( $readings[ $last_day ] ) + 4 ) ); ?>"><?php echo esc_html( number_format_i18n( $readings[ $last_day ] ) . '+' ); ?></text>

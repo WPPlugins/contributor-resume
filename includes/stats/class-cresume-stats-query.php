@@ -54,14 +54,23 @@ class Cresume_Stats_Query {
 	}
 
 	/**
-	 * Bounds of a period and of the one before it (UTC days).
+	 * Bounds of a period and of the one before it (UTC days). The period ends
+	 * yesterday, or earlier on the last day with downloads when one is given:
+	 * WordPress.org publishes a day's downloads the next day, and until the
+	 * collection reads them that day would count as zero.
 	 *
-	 * @param int $days Period.
+	 * @param int    $days Period.
+	 * @param string $last Last day with data (Y-m-d), or '' for yesterday.
 	 * @return array from, to, prev_from, prev_to.
 	 */
-	public static function bounds( $days ) {
+	public static function bounds( $days, $last = '' ) {
 		$days = max( 1, (int) $days );
 		$to   = strtotime( gmdate( 'Y-m-d' ) . ' 00:00:00 UTC' ) - DAY_IN_SECONDS;
+
+		if ( is_string( $last ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $last ) ) {
+			$to = min( $to, (int) strtotime( $last . ' 00:00:00 UTC' ) );
+		}
+
 		$from = $to - ( $days - 1 ) * DAY_IN_SECONDS;
 		$prev = $from - DAY_IN_SECONDS;
 
@@ -70,6 +79,20 @@ class Cresume_Stats_Query {
 			'to'        => gmdate( 'Y-m-d', $to ),
 			'prev_from' => gmdate( 'Y-m-d', $prev - ( $days - 1 ) * DAY_IN_SECONDS ),
 			'prev_to'   => gmdate( 'Y-m-d', $prev ),
+		);
+	}
+
+	/**
+	 * Last day with downloads stored on this site.
+	 *
+	 * @return string Y-m-d, or '' when there is none.
+	 */
+	public static function last_download_day() {
+		return (string) self::cached(
+			'last_download_day',
+			function () {
+				return Cresume_Stats_Store::last_download_day_of_site();
+			}
 		);
 	}
 
@@ -123,7 +146,7 @@ class Cresume_Stats_Query {
 	 * @return array[]
 	 */
 	private static function build_items( $type, $days ) {
-		$b      = self::bounds( $days );
+		$b      = self::bounds( $days, self::last_download_day() );
 		$is_tpl = Cresume_Stats_Store::TYPE_THEME === $type;
 		$items  = array();
 
@@ -186,8 +209,18 @@ class Cresume_Stats_Query {
 		}
 
 		foreach ( Cresume_Stats_Store::first_download_days( $type ) as $row ) {
-			if ( isset( $items[ (int) $row->item_id ] ) ) {
-				$items[ (int) $row->item_id ]['first_day'] = $row->first_day;
+			$id = (int) $row->item_id;
+
+			if ( isset( $items[ $id ] ) ) {
+				$items[ $id ]['first_day'] = $row->first_day;
+
+				// All-time downloads (`downloaded` of the directory API) lag
+				// behind the daily stats, so a young plugin could show fewer
+				// downloads «since ever» than in its last 12 months. The days
+				// stored are a floor: never show less than their sum.
+				if ( null !== $items[ $id ]['downloaded'] ) {
+					$items[ $id ]['downloaded'] = max( $items[ $id ]['downloaded'], (int) $row->total );
+				}
 			}
 		}
 
@@ -477,7 +510,7 @@ class Cresume_Stats_Query {
 	 */
 	public static function alerts( array $items, $type, $days ) {
 		$alerts = array();
-		$b      = self::bounds( $days );
+		$b      = self::bounds( $days, self::last_download_day() );
 		$period = self::period_label( $days );
 
 		foreach ( $items as $item ) {
@@ -490,6 +523,7 @@ class Cresume_Stats_Query {
 			if ( $open > 0 ) {
 				$alerts[] = array(
 					'kind'  => 'warn',
+					'topic' => 'support',
 					'label' => __( 'Support', 'contributor-resume' ),
 					/* translators: 1: plugin name, 2: number of open support threads */
 					'title' => sprintf( _n( '%1$s: %2$d open thread', '%1$s: %2$d open threads', $open, 'contributor-resume' ), self::short_name( $item['name'] ), $open ),
@@ -504,6 +538,7 @@ class Cresume_Stats_Query {
 			if ( 'released' === $item['latest']['state'] ) {
 				$alerts[] = array(
 					'kind'  => 'info',
+					'topic' => 'release',
 					'label' => __( 'Release', 'contributor-resume' ),
 					/* translators: 1: plugin name, 2: version, 3: date */
 					'title' => sprintf( __( '%1$s %2$s released on %3$s', 'contributor-resume' ), self::short_name( $item['name'] ), $item['version'], self::date( $item['last_updated'] ) ),
@@ -547,6 +582,7 @@ class Cresume_Stats_Query {
 				'weight' => abs( $item['delta'] ),
 				'alert'  => array(
 					'kind'  => $item['delta'] > 0 ? 'good' : 'bad',
+					'topic' => 'downloads',
 					'label' => __( 'Downloads', 'contributor-resume' ),
 					/* translators: 1: plugin name, 2: signed percentage, e.g. +146% */
 					'title' => sprintf( __( '%1$s: %2$s downloads', 'contributor-resume' ), self::short_name( $item['name'] ), self::signed_percent( $item['delta'] ) ),
@@ -585,6 +621,7 @@ class Cresume_Stats_Query {
 
 			$alerts[] = array(
 				'kind'  => $all_five ? 'good' : 'info',
+				'topic' => 'reviews',
 				'label' => __( 'Reviews', 'contributor-resume' ),
 				/* translators: %d: number of reviews */
 				'title' => sprintf( _n( '%d new review in the last 30 days', '%d new reviews in the last 30 days', count( $reviews ), 'contributor-resume' ), count( $reviews ) ),
@@ -609,6 +646,7 @@ class Cresume_Stats_Query {
 			if ( $behind ) {
 				$alerts[] = array(
 					'kind'  => 'warn',
+					'topic' => 'compatibility',
 					'label' => __( 'Compatibility', 'contributor-resume' ),
 					/* translators: 1: number of plugins, 2: WordPress version */
 					'title' => sprintf( _n( '%1$d plugin not tested with WordPress %2$s', '%1$d plugins not tested with WordPress %2$s', count( $behind ), 'contributor-resume' ), count( $behind ), self::major_minor( $current ) ),
@@ -618,6 +656,7 @@ class Cresume_Stats_Query {
 			} else {
 				$alerts[] = array(
 					'kind'  => 'good',
+					'topic' => 'compatibility',
 					'label' => __( 'Compatibility', 'contributor-resume' ),
 					/* translators: 1: number of plugins, 2: WordPress version */
 					'title' => sprintf( _n( '%1$d plugin tested up to %2$s', 'All %1$d plugins tested up to %2$s', count( $items ), 'contributor-resume' ), count( $items ), $current ),

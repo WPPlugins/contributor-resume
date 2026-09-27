@@ -90,7 +90,7 @@ class Cresume_Stats_Admin {
 	 * résumé settings page it sits next to.
 	 */
 	public function add_menu() {
-		add_options_page(
+		$hook = add_options_page(
 			__( 'Contributor Résumé', 'contributor-resume' ),
 			__( 'Contributor Résumé', 'contributor-resume' ),
 			'manage_options',
@@ -99,6 +99,37 @@ class Cresume_Stats_Admin {
 		);
 
 		remove_submenu_page( 'options-general.php', self::PAGE );
+
+		if ( $hook ) {
+			add_action( 'load-' . $hook, array( $this, 'load_screen' ) );
+		}
+	}
+
+	/**
+	 * Before the screen prints: what Screen Options offers depends on the view.
+	 * The page of one item registers its boxes (core lists them there to show
+	 * or hide), and the overview builds «Your plugins» early so core lists its
+	 * columns (the table registers them in its constructor).
+	 */
+	public function load_screen() {
+		if ( '' === Cresume_Settings::get( 'wporg_username', '' ) || ! Cresume_Stats::enabled() || ! Cresume_Stats_Schema::is_current() ) {
+			return;
+		}
+
+		$state = $this->state();
+
+		if ( $state['peek'] ) {
+			return;
+		}
+
+		if ( 'item' === $state['view'] && $state['item'] ) {
+			Cresume_Stats_Boxes::register( Cresume_Stats_Store::TYPE_THEME === $state['type'] );
+		} elseif ( 'overview' === $state['view'] ) {
+			require_once ABSPATH . 'wp-admin/includes/class-wp-list-table.php';
+			require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-tables.php';
+
+			new Cresume_Stats_Items_Table( array(), $state );
+		}
 	}
 
 	/**
@@ -466,6 +497,11 @@ class Cresume_Stats_Admin {
 		// The keywords box is core's tags box (wp-admin/js/tags-box.js).
 		if ( 'keywords' === $state['view'] && $state['kwitem'] && 'searches' === $state['kw'] ) {
 			$deps[] = 'tags-box';
+		}
+
+		// The boxes of one item move and fold with core's postbox.js.
+		if ( 'item' === $state['view'] && $state['item'] && ! $state['peek'] ) {
+			$deps[] = 'postbox';
 		}
 
 		wp_enqueue_script( 'cresume-stats', CRESUME_URL . 'assets/js/stats.js', $deps, CRESUME_VERSION, true );

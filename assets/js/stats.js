@@ -2,13 +2,15 @@
  * Contributor Résumé — Stats screen.
  *
  * «Collect now», the progress of a running collection or quick look, the
- * keywords box and the remembered view. Every progress request also moves the
- * work forward on the server, so it finishes while this screen is open even
- * where WP-Cron is slow.
+ * keywords box, the remembered view, the boxes of one plugin or theme (core's
+ * postbox.js) and the figure shown when hovering a chart. Every progress
+ * request also moves the work forward on the server, so it finishes while this
+ * screen is open even where WP-Cron is slow.
  *
- * Builds no HTML: server data only ever lands in textContent and in the
- * value/max of the <progress> element. The keyword chips are drawn by core's
- * tags box (wp-admin/js/tags-box.js), which uses .text() for them.
+ * Builds no HTML: server data only ever lands in textContent, in the
+ * value/max of the <progress> element and in numeric SVG attributes. The
+ * keyword chips are drawn by core's tags box (wp-admin/js/tags-box.js), which
+ * uses .text() for them.
  */
 ( function () {
 	'use strict';
@@ -206,7 +208,126 @@
 		}
 	}
 
+	/**
+	 * Boxes of one plugin or theme: core's postbox.js moves, folds and hides
+	 * them, and saves the order per user.
+	 */
+	function initBoxes() {
+		if ( window.postboxes && window.pagenow && document.getElementById( 'cresume-stats-boxes' ) ) {
+			window.postboxes.add_postbox_toggles( window.pagenow );
+		}
+	}
+
+	/**
+	 * Figure of the nearest day when the pointer is over a chart. The points
+	 * come from PHP as [x, y, label] in view box units, ordered by x.
+	 */
+	function initChartTips() {
+		var svgNS = 'http://www.w3.org/2000/svg';
+
+		Array.prototype.forEach.call( document.querySelectorAll( '.cresume-chart[data-points]' ), function ( figure ) {
+			var svg = figure.querySelector( 'svg' );
+			var points;
+			var guide;
+			var dot;
+			var tip;
+
+			try {
+				points = JSON.parse( figure.getAttribute( 'data-points' ) );
+			} catch ( e ) {
+				return;
+			}
+
+			if ( ! svg || ! svg.getScreenCTM || ! Array.isArray( points ) || ! points.length ) {
+				return;
+			}
+
+			guide = document.createElementNS( svgNS, 'line' );
+			guide.setAttribute( 'class', 'cresume-chart-guide' );
+			guide.setAttribute( 'y1', parseFloat( figure.getAttribute( 'data-top' ) ) || 0 );
+			guide.setAttribute( 'y2', parseFloat( figure.getAttribute( 'data-bottom' ) ) || 0 );
+
+			dot = document.createElementNS( svgNS, 'circle' );
+			dot.setAttribute( 'class', 'cresume-chart-hover' );
+			dot.setAttribute( 'r', '4' );
+
+			svg.appendChild( guide );
+			svg.appendChild( dot );
+
+			tip = document.createElement( 'div' );
+			tip.className = 'cresume-chart-tip';
+			figure.appendChild( tip );
+
+			function hide() {
+				guide.style.display = 'none';
+				dot.style.display = 'none';
+				tip.hidden = true;
+			}
+
+			function nearest( x ) {
+				var lo = 0;
+				var hi = points.length - 1;
+				var mid;
+
+				while ( hi - lo > 1 ) {
+					mid = Math.floor( ( lo + hi ) / 2 );
+
+					if ( points[ mid ][ 0 ] < x ) {
+						lo = mid;
+					} else {
+						hi = mid;
+					}
+				}
+
+				return Math.abs( points[ lo ][ 0 ] - x ) <= Math.abs( points[ hi ][ 0 ] - x ) ? points[ lo ] : points[ hi ];
+			}
+
+			function show( event ) {
+				var ctm = svg.getScreenCTM();
+				var at = svg.createSVGPoint();
+				var point;
+				var screen;
+				var box;
+				var left;
+
+				if ( ! ctm ) {
+					return;
+				}
+
+				at.x = event.clientX;
+				at.y = event.clientY;
+				point = nearest( at.matrixTransform( ctm.inverse() ).x );
+
+				guide.setAttribute( 'x1', point[ 0 ] );
+				guide.setAttribute( 'x2', point[ 0 ] );
+				dot.setAttribute( 'cx', point[ 0 ] );
+				dot.setAttribute( 'cy', point[ 1 ] );
+				guide.style.display = '';
+				dot.style.display = '';
+
+				at.x = point[ 0 ];
+				at.y = point[ 1 ];
+				screen = at.matrixTransform( ctm );
+				box = figure.getBoundingClientRect();
+				left = screen.x - box.left;
+
+				tip.textContent = String( point[ 2 ] );
+				tip.style.left = left + 'px';
+				tip.style.top = ( screen.y - box.top ) + 'px';
+				tip.classList.toggle( 'is-start', left < box.width * 0.2 );
+				tip.classList.toggle( 'is-end', left > box.width * 0.8 );
+				tip.hidden = false;
+			}
+
+			svg.addEventListener( 'pointermove', show );
+			svg.addEventListener( 'pointerleave', hide );
+			hide();
+		} );
+	}
+
 	initPrefs();
 	initKeywordBox();
 	initProgress();
+	initBoxes();
+	initChartTips();
 }() );

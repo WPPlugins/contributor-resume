@@ -443,6 +443,22 @@ class Cresume_Stats_Store {
 	}
 
 	/**
+	 * Last day with a downloads figure for any tracked item of this site.
+	 *
+	 * @return string Y-m-d, or '' when there is none yet.
+	 */
+	public static function last_download_day_of_site() {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom tables of this plugin; cached by Cresume_Stats_Query::cached().
+		return (string) $wpdb->get_var(
+			"SELECT MAX(d.day) FROM {$wpdb->prefix}cresume_stats_daily d
+			INNER JOIN {$wpdb->prefix}cresume_stats_items i ON i.id = d.item_id
+			WHERE i.role = 1 AND d.downloads IS NOT NULL"
+		);
+	}
+
+	/**
 	 * Last day with a locales-in-progress figure for an item.
 	 *
 	 * @param int $item_id Item id.
@@ -840,10 +856,11 @@ class Cresume_Stats_Store {
 	}
 
 	/**
-	 * First day with downloads of every tracked item of a type.
+	 * First day with downloads of every tracked item of a type, and the sum of
+	 * every day stored (up to two years).
 	 *
 	 * @param int $type Type constant.
-	 * @return object[] item_id, first_day.
+	 * @return object[] item_id, first_day, total.
 	 */
 	public static function first_download_days( $type ) {
 		global $wpdb;
@@ -851,7 +868,7 @@ class Cresume_Stats_Store {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom tables of this plugin; cached by Cresume_Stats_Query::cached().
 		return (array) $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT d.item_id, MIN(d.day) AS first_day FROM {$wpdb->prefix}cresume_stats_daily d
+				"SELECT d.item_id, MIN(d.day) AS first_day, SUM(d.downloads) AS total FROM {$wpdb->prefix}cresume_stats_daily d
 				INNER JOIN {$wpdb->prefix}cresume_stats_items i ON i.id = d.item_id
 				WHERE i.role = 1 AND i.type = %d AND d.downloads IS NOT NULL
 				GROUP BY d.item_id",

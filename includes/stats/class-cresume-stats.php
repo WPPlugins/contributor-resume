@@ -40,6 +40,7 @@ class Cresume_Stats {
 		add_action( 'admin_init', array( __CLASS__, 'maybe_upgrade' ) );
 
 		( new Cresume_Stats_Admin() )->init();
+		Cresume_Stats_Boxes::init();
 		( new Cresume_Stats_Export() )->init();
 		( new Cresume_Stats_Widget() )->init();
 	}

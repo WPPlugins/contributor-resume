@@ -3,6 +3,17 @@ Contributor Résumé and Insights — Full changelog
 For each release, see the entries below. The latest version is always at the top.
 The current release notes also live in readme.txt under "== Changelog ==".
 
+= 1.4.1 =
+* Improved: The page of each plugin or theme shows its boxes in two columns without gaps. Move, fold or hide them as on the dashboard, and your order is kept. A selector opens another plugin or theme without going back to the overview.
+* Improved: Charts show the figure of each day when you hover them.
+* Improved: Choose which kinds of notes Needs attention shows and how many reviews and search positions each page lists, and hide columns of the plugins table from Screen Options.
+* Improved: The downloads chart and the notes next to it are the same height.
+* Improved: In the dashboard widget, the list of plugins and themes only shows when you choose to pick them, and it keeps what you picked.
+* Fix: Until the daily collection ran, the last day of the period counted as zero downloads, which lowered the totals and drew a false drop. The period now ends on the last day with data.
+* Fix: All-time downloads could show fewer than the downloads of the last 12 months for a young plugin.
+* Fix: The active installs chart of a plugin or theme now covers the period chosen, like the downloads chart, instead of only the days tracked so far.
+* Fix: The Search figure can now be translated as a noun.
+
 = 1.4.0 =
 * New: Stats of the plugins and themes you publish on WordPress.org, in a new Stats tab next to the résumé settings and in the toolbar account menu. Off by default. Once on, it collects every day in the background downloads (with two years of history from the first day), active installs, version adoption, ratings, support threads, reviews, language packs and translations in progress.
 * New: Search keywords. Add the searches people use to find each plugin or theme, up to 10 each, and follow its position every day along with the top 10 of every search. The tags of your plugins are followed too, with the position and page in each tag page of WordPress.org.

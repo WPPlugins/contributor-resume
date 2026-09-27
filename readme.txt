@@ -4,7 +4,7 @@ Tags: contributor, resume, stats, analytics, rank tracker
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.4.0
+Stable tag: 1.4.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -141,11 +141,11 @@ By default it cleans up after itself: its settings, cached data and stats histor
 
 == Screenshots ==
 
-1. A published contributor résumé: hero with badges, impact counters and contribution sections.
-2. The one-field onboarding: type your username and see what we find, source by source.
-3. The settings with the live preview, skins, colors and per-section options.
-4. The Mono skin in dark mode.
-5. The photo gallery with its lightbox.
+1. The résumé settings: your WordPress.org username, the sections to show, the style and a live preview.
+2. The stats overview: downloads, active installs, ratings, support, search positions and the notes that need your attention.
+3. A published contributor résumé: profile, badges, impact and contributions, always up to date.
+4. The stats of one plugin: downloads and active installs over time, version adoption, ratings, keyword rank tracking, translations and reviews, in boxes you can move and fold.
+5. The dashboard widget, set up by each user: which plugins or themes, which figures and which notes.
 
 == External services ==
 
@@ -180,9 +180,20 @@ Reads your public GitHub profile and your most-starred public repositories.
 
 == Changelog ==
 
-= 1.4.0 =
-New Stats tab: daily downloads, installs, versions, ratings, reviews, translations and search positions of your plugins and themes, with alerts, CSV export and a dashboard widget. Off by default.
+= 1.4.1 =
+Stats screen improvements: boxes you can move, fold and hide, the figure of each day when hovering a chart, notes you can choose, and fixes for the last day of downloads and the all-time total.
 
+* Improved: The page of each plugin or theme shows its boxes in two columns without gaps. Move, fold or hide them as on the dashboard, and your order is kept. A selector opens another plugin or theme without going back to the overview.
+* Improved: Charts show the figure of each day when you hover them.
+* Improved: Choose which kinds of notes Needs attention shows and how many reviews and search positions each page lists, and hide columns of the plugins table from Screen Options.
+* Improved: The downloads chart and the notes next to it are the same height.
+* Improved: In the dashboard widget, the list of plugins and themes only shows when you choose to pick them, and it keeps what you picked.
+* Fix: Until the daily collection ran, the last day of the period counted as zero downloads, which lowered the totals and drew a false drop. The period now ends on the last day with data.
+* Fix: All-time downloads could show fewer than the downloads of the last 12 months for a young plugin.
+* Fix: The active installs chart of a plugin or theme now covers the period chosen, like the downloads chart, instead of only the days tracked so far.
+* Fix: The Search figure can now be translated as a noun.
+
+= 1.4.0 =
 * New: Stats of the plugins and themes you publish on WordPress.org, in a new Stats tab next to the résumé settings and in the toolbar account menu. Off by default. Once on, it collects every day in the background downloads (with two years of history from the first day), active installs, version adoption, ratings, support threads, reviews, language packs and translations in progress.
 * New: Search keywords. Add the searches people use to find each plugin or theme, up to 10 each, and follow its position every day along with the top 10 of every search. The tags of your plugins are followed too, with the position and page in each tag page of WordPress.org.
 * New: A page for every plugin or theme, sortable tables, charts and alerts for open support threads, new releases, big changes in downloads, new reviews and plugins not tested with the current WordPress. The period, the type and the sorting you last used are remembered in your browser.
@@ -197,8 +208,8 @@ For older changelog entries, please check the [changelog.txt](https://plugins.sv
 
 == Upgrade Notice ==
 
-= 1.4.0 =
-New Stats tab: daily downloads, installs, versions, ratings, reviews, translations and search positions of your plugins and themes, with alerts, CSV export and a dashboard widget. Off by default.
+= 1.4.1 =
+Stats screen improvements: boxes you can move, fold and hide, the figure of each day when hovering a chart, notes you can choose, and fixes for the last day of downloads and the all-time total.
 
 == Support ==
 

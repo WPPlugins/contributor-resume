@@ -14,6 +14,8 @@ require_once __DIR__ . '/includes/stats/class-cresume-stats-schema.php';
 /**
  * Remove the plugin's data from the current site, honouring that site's
  * «keep settings and cached data» preference.
+ *
+ * @return bool Whether this site keeps its data.
  */
 function cresume_uninstall_site() {
 	global $wpdb;
@@ -30,7 +32,7 @@ function cresume_uninstall_site() {
 
 	// Respect the "keep settings and cached data" choice.
 	if ( $keep ) {
-		return;
+		return true;
 	}
 
 	delete_option( 'cresume_settings' );
@@ -55,6 +57,22 @@ function cresume_uninstall_site() {
 	delete_option( 'cresume_stats_peek' );
 	delete_option( 'cresume_stats_peek_log' );
 	delete_metadata( 'user', 0, $wpdb->get_blog_prefix() . 'cresume_stats_widget', '', true );
+	delete_metadata( 'user', 0, $wpdb->get_blog_prefix() . 'cresume_stats_boxes', '', true );
+
+	return false;
+}
+
+/**
+ * Choices core saves for the Stats screen in user meta that is not tied to a
+ * site (order and folded or hidden boxes, hidden columns): removed only when
+ * no site keeps its data.
+ */
+function cresume_uninstall_screen_prefs() {
+	$screen = 'settings_page_contributor-resume-stats';
+
+	foreach ( array( "meta-box-order_{$screen}", "closedpostboxes_{$screen}", "metaboxhidden_{$screen}", "screen_layout_{$screen}", "manage{$screen}columnshidden" ) as $cresume_key ) {
+		delete_metadata( 'user', 0, $cresume_key, '', true );
+	}
 }
 
 if ( is_multisite() ) {
@@ -73,12 +91,16 @@ if ( is_multisite() ) {
 
 		foreach ( $cresume_sites as $cresume_site ) {
 			switch_to_blog( $cresume_site );
-			cresume_uninstall_site();
+			$cresume_kept = cresume_uninstall_site() || ! empty( $cresume_kept );
 			restore_current_blog();
 		}
 
 		$cresume_offset += 100;
 	} while ( 100 === count( $cresume_sites ) );
-} else {
-	cresume_uninstall_site();
+
+	if ( empty( $cresume_kept ) ) {
+		cresume_uninstall_screen_prefs();
+	}
+} elseif ( ! cresume_uninstall_site() ) {
+	cresume_uninstall_screen_prefs();
 }

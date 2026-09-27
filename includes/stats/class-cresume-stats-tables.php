@@ -106,7 +106,17 @@ abstract class Cresume_Stats_Table extends WP_List_Table {
 		}
 
 		$this->items           = $rows;
-		$this->_column_headers = array( $this->get_columns(), array(), $sortable, $this->get_primary_column_name() );
+		$this->_column_headers = array( $this->get_columns(), $this->hidden_columns(), $sortable, $this->get_primary_column_name() );
+	}
+
+	/**
+	 * Columns the user hid in Screen Options. Only «Your plugins» offers them
+	 * there, and every table of the screen shares its list, so none by default.
+	 *
+	 * @return string[]
+	 */
+	protected function hidden_columns() {
+		return array();
 	}
 
 	/**
@@ -154,6 +164,16 @@ abstract class Cresume_Stats_Table extends WP_List_Table {
  * «Your plugins» / «Your themes».
  */
 class Cresume_Stats_Items_Table extends Cresume_Stats_Table {
+
+	/**
+	 * Columns hidden in Screen Options (core saves them per user,
+	 * wp_ajax_hidden_columns(), wp-admin/includes/ajax-actions.php:1858).
+	 *
+	 * @return string[]
+	 */
+	protected function hidden_columns() {
+		return get_hidden_columns( $this->screen );
+	}
 
 	/**
 	 * Columns.
