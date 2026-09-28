@@ -3,7 +3,7 @@
  * Plugin Name:       Contributor Résumé and Insights
  * Plugin URI:        https://servicios.ayudawp.com
  * Description:       Your WordPress.org contributor résumé in one always-current block, plus plugin analytics and keyword rank tracking for your plugins and themes.
- * Version:           1.4.1
+ * Version:           1.4.2
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Fernando Tellado
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Plugin constants.
-define( 'CRESUME_VERSION', '1.4.1' );
+define( 'CRESUME_VERSION', '1.4.2' );
 
 // Bump to invalidate every cache entry at once (envelope or data shape changes).
 // 2: 1.1.0 — new sections (community/events/favorites), fixed translations

@@ -67,6 +67,7 @@ class Cresume_Stats_Admin {
 	 */
 	public function init() {
 		add_action( 'admin_menu', array( $this, 'add_menu' ) );
+		add_action( 'admin_head', array( $this, 'hide_menu_entry' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
 		add_action( 'admin_post_cresume_stats_toggle', array( $this, 'handle_toggle' ) );
 		add_action( 'admin_post_cresume_stats_keywords_save', array( $this, 'handle_keywords_save' ) );
@@ -86,8 +87,8 @@ class Cresume_Stats_Admin {
 	}
 
 	/**
-	 * Register the page and hide it from the Settings submenu, like the
-	 * résumé settings page it sits next to.
+	 * Register the page. Like the résumé settings page it sits next to, it is
+	 * hidden from the Settings submenu later, in hide_menu_entry().
 	 */
 	public function add_menu() {
 		$hook = add_options_page(
@@ -98,11 +99,18 @@ class Cresume_Stats_Admin {
 			array( $this, 'render_page' )
 		);
 
-		remove_submenu_page( 'options-general.php', self::PAGE );
-
 		if ( $hook ) {
 			add_action( 'load-' . $hook, array( $this, 'load_screen' ) );
 		}
+	}
+
+	/**
+	 * Hide the page from the Settings submenu. On admin_head, not admin_menu,
+	 * so core can still read the screen title from the entry
+	 * (see Cresume_Settings::hide_menu_entry()).
+	 */
+	public function hide_menu_entry() {
+		remove_submenu_page( 'options-general.php', self::PAGE );
 	}
 
 	/**

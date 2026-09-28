@@ -326,6 +326,26 @@ class Cresume_Stats_Peek {
 	}
 
 	/**
+	 * Last day with downloads in the snapshot. Its period ends there, like the
+	 * site's own stats end on theirs: a snapshot lasts a day, so "yesterday"
+	 * can be a day it never read, which would count as zero downloads.
+	 *
+	 * @return string Y-m-d, or '' when there is none.
+	 */
+	public static function last_day() {
+		$peek = self::get();
+		$last = '';
+
+		foreach ( $peek ? $peek['items'] : array() as $raw ) {
+			foreach ( array_keys( (array) $raw['days'] ) as $day ) {
+				$last = max( $last, (string) $day );
+			}
+		}
+
+		return $last;
+	}
+
+	/**
 	 * Items of the snapshot for a period, in the shape of
 	 * Cresume_Stats_Query::items(), so the same views print them.
 	 *
@@ -340,7 +360,7 @@ class Cresume_Stats_Peek {
 			return array();
 		}
 
-		$b     = Cresume_Stats_Query::bounds( $days );
+		$b     = Cresume_Stats_Query::bounds( $days, self::last_day() );
 		$items = array();
 		$id    = 0;
 

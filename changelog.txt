@@ -3,6 +3,11 @@ Contributor Résumé and Insights — Full changelog
 For each release, see the entries below. The latest version is always at the top.
 The current release notes also live in readme.txt under "== Changelog ==".
 
+= 1.4.2 =
+* Fix: The résumé settings and Stats screens showed an empty heading and no page name in the browser tab, and opening them on PHP 8.1 or later logged a strip_tags() deprecation notice.
+* Fix: Checking a new WordPress.org or GitHub username on the settings screen logged an Array to string conversion warning and put the résumé sections back in their default order, losing the order you had chosen.
+* Fix: The quick look at another author and the change in search positions now end their period on the last day with data, like the rest of the Stats screen. A quick look viewed the day after it was taken counted its last day as zero downloads and showed a false drop, and the change in positions could cover fewer days than the period chosen while the daily collection had not run.
+
 = 1.4.1 =
 * Improved: The page of each plugin or theme shows its boxes in two columns without gaps. Move, fold or hide them as on the dashboard, and your order is kept. A selector opens another plugin or theme without going back to the overview.
 * Improved: Charts show the figure of each day when you hover them.

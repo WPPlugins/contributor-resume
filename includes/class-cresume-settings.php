@@ -195,6 +195,7 @@ class Cresume_Settings {
 	 */
 	public function init() {
 		add_action( 'admin_menu', array( $this, 'add_menu' ) );
+		add_action( 'admin_head', array( $this, 'hide_menu_entry' ) );
 		add_action( 'admin_init', array( $this, 'register_setting' ) );
 		add_action( 'admin_bar_menu', array( $this, 'admin_bar_menu' ), 80 );
 		add_filter( 'plugin_action_links_' . plugin_basename( CRESUME_FILE ), array( $this, 'action_links' ) );
@@ -211,7 +212,8 @@ class Cresume_Settings {
 	}
 
 	/**
-	 * Register the settings page, then hide it from the Settings submenu.
+	 * Register the settings page (hidden from the Settings submenu later, in
+	 * hide_menu_entry()).
 	 *
 	 * The page stays registered (reachable at the same URL, same
 	 * `settings_page_contributor-resume` hook the admin assets rely on) but no
@@ -226,7 +228,17 @@ class Cresume_Settings {
 			self::PAGE,
 			array( $this, 'render_page' )
 		);
+	}
 
+	/**
+	 * Hide the page from the Settings submenu.
+	 *
+	 * Runs on admin_head, not admin_menu: core reads the screen title from the
+	 * submenu entry at the top of wp-admin/admin-header.php, so removing it
+	 * earlier left the heading and the browser title empty (and a PHP 8.1+
+	 * strip_tags() deprecation). admin_head still fires before the menu prints.
+	 */
+	public function hide_menu_entry() {
 		remove_submenu_page( 'options-general.php', self::PAGE );
 	}
 
@@ -392,12 +404,15 @@ class Cresume_Settings {
 			}
 		}
 
-		// Section order arrives as a comma-separated list from the sortable UI.
+		// Section order arrives as a comma-separated list from the sortable UI,
+		// and as the stored array when update_option() runs saved settings back
+		// through this callback (the "Check" button does, to keep the username).
 		if ( isset( $input['section_order'] ) ) {
 			$valid = Cresume_Snapshot::section_order();
 			$order = array();
+			$ids   = is_array( $input['section_order'] ) ? $input['section_order'] : explode( ',', (string) $input['section_order'] );
 
-			foreach ( explode( ',', (string) $input['section_order'] ) as $section_id ) {
+			foreach ( $ids as $section_id ) {
 				$section_id = sanitize_key( $section_id );
 				if ( in_array( $section_id, $valid, true ) && ! in_array( $section_id, $order, true ) ) {
 					$order[] = $section_id;

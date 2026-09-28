@@ -160,11 +160,12 @@ class Cresume_Stats_View {
 						echo '<p class="description">' . esc_html__( 'No kinds of notes are chosen. Use Configure to pick them.', 'contributor-resume' ) . '</p>';
 					} else {
 						$topics = empty( $state['peek'] ) ? $prefs['alerts'] : Cresume_Stats_Boxes::TOPICS;
+						$last   = empty( $state['peek'] ) ? null : Cresume_Stats_Peek::last_day();
 
 						self::alerts(
 							array_values(
 								array_filter(
-									Cresume_Stats_Query::alerts( $items, $state['type'], $state['days'] ),
+									Cresume_Stats_Query::alerts( $items, $state['type'], $state['days'], $last ),
 									function ( $alert ) use ( $topics ) {
 										return in_array( $alert['topic'], $topics, true );
 									}

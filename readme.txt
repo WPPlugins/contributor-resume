@@ -4,7 +4,7 @@ Tags: contributor, resume, stats, analytics, rank tracker
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.4.1
+Stable tag: 1.4.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -180,6 +180,13 @@ Reads your public GitHub profile and your most-starred public repositories.
 
 == Changelog ==
 
+= 1.4.2 =
+Fixes two PHP notices reported in the forums: the settings and Stats screens get their title back, and checking a new username no longer resets the order of your sections. The quick look and search positions now end their period on the last day with data.
+
+* Fix: The résumé settings and Stats screens showed an empty heading and no page name in the browser tab, and opening them on PHP 8.1 or later logged a strip_tags() deprecation notice.
+* Fix: Checking a new WordPress.org or GitHub username on the settings screen logged an Array to string conversion warning and put the résumé sections back in their default order, losing the order you had chosen.
+* Fix: The quick look at another author and the change in search positions now end their period on the last day with data, like the rest of the Stats screen. A quick look viewed the day after it was taken counted its last day as zero downloads and showed a false drop, and the change in positions could cover fewer days than the period chosen while the daily collection had not run.
+
 = 1.4.1 =
 Stats screen improvements: boxes you can move, fold and hide, the figure of each day when hovering a chart, notes you can choose, and fixes for the last day of downloads and the all-time total.
 
@@ -208,8 +215,8 @@ For older changelog entries, please check the [changelog.txt](https://plugins.sv
 
 == Upgrade Notice ==
 
-= 1.4.1 =
-Stats screen improvements: boxes you can move, fold and hide, the figure of each day when hovering a chart, notes you can choose, and fixes for the last day of downloads and the all-time total.
+= 1.4.2 =
+Fixes two PHP notices reported in the forums: the settings and Stats screens get their title back, and checking a new username no longer resets the order of your sections. The quick look and search positions now end their period on the last day with data.
 
 == Support ==
 

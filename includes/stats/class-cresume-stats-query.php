@@ -437,7 +437,9 @@ class Cresume_Stats_Query {
 	 * @return array[]
 	 */
 	private static function build_rankings( $kind, $type, $days ) {
-		$b      = self::bounds( $days );
+		// The period of the downloads: positions are read in the same daily
+		// collection, so until it runs the change still spans the whole period.
+		$b      = self::bounds( $days, self::last_download_day() );
 		$latest = array();
 		$since  = array();
 		$own    = array();
@@ -503,14 +505,16 @@ class Cresume_Stats_Query {
 	/**
 	 * Notes worth a look, from the data of the day and the period.
 	 *
-	 * @param array[] $items Items of one type.
-	 * @param int     $type  Type constant.
-	 * @param int     $days  Period.
+	 * @param array[]     $items Items of one type.
+	 * @param int         $type  Type constant.
+	 * @param int         $days  Period.
+	 * @param string|null $last  Last day with downloads of these items, or null
+	 *                           for this site's (a quick look passes its own).
 	 * @return array[] kind (warn|info|good|bad), label, title, text, url.
 	 */
-	public static function alerts( array $items, $type, $days ) {
+	public static function alerts( array $items, $type, $days, $last = null ) {
 		$alerts = array();
-		$b      = self::bounds( $days, self::last_download_day() );
+		$b      = self::bounds( $days, null === $last ? self::last_download_day() : $last );
 		$period = self::period_label( $days );
 
 		foreach ( $items as $item ) {
