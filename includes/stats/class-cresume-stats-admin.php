@@ -1,6 +1,6 @@
 <?php
 /**
- * Stats module: the Stats screen, its form handlers and AJAX.
+ * Stats module: the Stats and Emails screens, the form handlers of Stats and its AJAX.
  *
  * @package Contributor_Resume
  */
@@ -10,15 +10,17 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * The Stats tab. It is its own hidden page (`contributor-resume-stats`) and
- * shares the tab bar with the résumé settings, so it looks like one screen
- * with two tabs while each keeps its own hook for assets and nobody has to
- * read `$_GET['tab']`.
+ * The Stats and Emails tabs. Each is its own hidden page
+ * (`contributor-resume-stats` and `contributor-resume-emails`) and shares the
+ * tab bar with the résumé settings, so the three look like one screen with
+ * three tabs while each keeps its own hook for assets and nobody has to read
+ * `$_GET['tab']`. The Emails page only wraps the form of
+ * Cresume_Stats_Mail_Admin and reads nothing from the request but its notice.
  *
- * The view (period, type, item, keywords filters, sorting) travels in links
- * and GET forms that carry a `cresume_stats_view` nonce. A link without it, or
- * older than the nonce life, opens the default view: nothing is read from the
- * request before that nonce is verified.
+ * The view of the Stats tab (period, type, item, keywords filters, sorting)
+ * travels in links and GET forms that carry a `cresume_stats_view` nonce. A
+ * link without it, or older than the nonce life, opens the default view:
+ * nothing is read from the request before that nonce is verified.
  *
  * Every handler requires `manage_options` plus its own nonce. On a network
  * that is the administrator of each site, which is enough: everything here
@@ -32,6 +34,14 @@ class Cresume_Stats_Admin {
 	 * @var string
 	 */
 	const PAGE = 'contributor-resume-stats';
+
+	/**
+	 * Slug of the Emails page, the tab to the right of Stats. The emails link
+	 * to it and the ones already sent stay in inboxes, so it does not change.
+	 *
+	 * @var string
+	 */
+	const MAIL_PAGE = 'contributor-resume-emails';
 
 	/**
 	 * Nonce actions of the feedback flag and of the view links.
@@ -87,8 +97,18 @@ class Cresume_Stats_Admin {
 	}
 
 	/**
-	 * Register the page. Like the résumé settings page it sits next to, it is
-	 * hidden from the Settings submenu later, in hide_menu_entry().
+	 * URL of the Emails screen. It reads nothing from the request but its
+	 * notice, so it carries no view nonce and is the same for everybody.
+	 *
+	 * @return string
+	 */
+	public static function mail_url() {
+		return admin_url( 'options-general.php?page=' . self::MAIL_PAGE );
+	}
+
+	/**
+	 * Register the pages. Like the résumé settings page they sit next to, they
+	 * are hidden from the Settings submenu later, in hide_menu_entry().
 	 */
 	public function add_menu() {
 		$hook = add_options_page(
@@ -102,15 +122,24 @@ class Cresume_Stats_Admin {
 		if ( $hook ) {
 			add_action( 'load-' . $hook, array( $this, 'load_screen' ) );
 		}
+
+		add_options_page(
+			__( 'Contributor Résumé', 'contributor-resume' ),
+			__( 'Contributor Résumé', 'contributor-resume' ),
+			'manage_options',
+			self::MAIL_PAGE,
+			array( $this, 'render_mail_page' )
+		);
 	}
 
 	/**
-	 * Hide the page from the Settings submenu. On admin_head, not admin_menu,
-	 * so core can still read the screen title from the entry
+	 * Hide the pages from the Settings submenu. On admin_head, not admin_menu,
+	 * so core can still read the screen title from the entries
 	 * (see Cresume_Settings::hide_menu_entry()).
 	 */
 	public function hide_menu_entry() {
 		remove_submenu_page( 'options-general.php', self::PAGE );
+		remove_submenu_page( 'options-general.php', self::MAIL_PAGE );
 	}
 
 	/**
@@ -141,15 +170,21 @@ class Cresume_Stats_Admin {
 	}
 
 	/**
-	 * Tab bar shared by the Résumé and Stats screens.
+	 * Tab bar shared by the Résumé, Stats and Emails screens. Emails come after
+	 * Stats and only with the stats on in this site (the emails report them),
+	 * or while it is the tab on screen.
 	 *
-	 * @param string $current 'resume' or 'stats'.
+	 * @param string $current 'resume', 'stats' or 'mail'.
 	 */
 	public static function render_tabs( $current ) {
 		$tabs = array(
 			'resume' => array( Cresume_Settings::page_url(), __( 'Résumé', 'contributor-resume' ) ),
 			'stats'  => array( self::page_url(), __( 'Stats', 'contributor-resume' ) ),
 		);
+
+		if ( 'mail' === $current || Cresume_Stats::enabled() ) {
+			$tabs['mail'] = array( self::mail_url(), __( 'Emails', 'contributor-resume' ) );
+		}
 		?>
 		<nav class="nav-tab-wrapper wp-clearfix cresume-tabs" aria-label="<?php esc_attr_e( 'Contributor Résumé sections', 'contributor-resume' ); ?>">
 			<?php foreach ( $tabs as $key => $tab ) : ?>
@@ -483,19 +518,22 @@ class Cresume_Stats_Admin {
 	 */
 
 	/**
-	 * Assets, only on the Stats screen.
+	 * Assets, only on the Stats and Emails screens. The Emails one is a form:
+	 * it has no collection to follow, so it gets the styles and no script.
 	 *
 	 * @param string $hook_suffix Current admin page hook.
 	 */
 	public function enqueue( $hook_suffix ) {
-		if ( 'settings_page_' . self::PAGE !== $hook_suffix ) {
+		$is_mail = 'settings_page_' . self::MAIL_PAGE === $hook_suffix;
+
+		if ( ! $is_mail && 'settings_page_' . self::PAGE !== $hook_suffix ) {
 			return;
 		}
 
 		wp_enqueue_style( 'cresume-admin', CRESUME_URL . 'assets/css/admin.css', array(), CRESUME_VERSION );
 		wp_enqueue_style( 'cresume-stats', CRESUME_URL . 'assets/css/stats.css', array( 'cresume-admin' ), CRESUME_VERSION );
 
-		if ( ! Cresume_Stats::enabled() || ! Cresume_Stats_Schema::is_current() ) {
+		if ( $is_mail || ! Cresume_Stats::enabled() || ! Cresume_Stats_Schema::is_current() ) {
 			return;
 		}
 
@@ -561,6 +599,41 @@ class Cresume_Stats_Admin {
 				} else {
 					Cresume_Stats_Schema::maybe_upgrade();
 					$this->render_panel();
+				}
+				?>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render the Emails screen: the choices of the current user and where
+	 * their emails go. Without the stats there is nothing to report, so it
+	 * sends to the Stats tab to turn them on first.
+	 */
+	public function render_mail_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to access this page.', 'contributor-resume' ) );
+		}
+
+		$username = Cresume_Settings::get( 'wporg_username', '' );
+		?>
+		<div class="wrap cresume-wrap cresume-stats-wrap">
+			<h1><?php echo esc_html( get_admin_page_title() ); ?></h1>
+
+			<?php self::render_tabs( 'mail' ); ?>
+
+			<?php $this->render_notice(); ?>
+
+			<div class="cresume-stats-main">
+				<?php
+				if ( '' === $username ) {
+					$this->render_no_user();
+				} elseif ( ! Cresume_Stats::enabled() ) {
+					$this->render_mail_off();
+				} else {
+					Cresume_Stats_Schema::maybe_upgrade();
+					Cresume_Stats_Mail_Admin::render();
 				}
 				?>
 			</div>
@@ -878,6 +951,11 @@ class Cresume_Stats_Admin {
 			'peek_limit'       => array( 'warning', __( 'You have used today\'s quick looks. Try again tomorrow.', 'contributor-resume' ) ),
 			'peek_invalid'     => array( 'error', __( 'Type a WordPress.org username.', 'contributor-resume' ) ),
 			'peek_own'         => array( 'info', __( 'That is the author these stats already follow.', 'contributor-resume' ) ),
+			'mail_saved'       => array( 'success', __( 'Email settings saved.', 'contributor-resume' ) ),
+			'mail_test_sent'   => array( 'success', __( 'Test email sent. It should reach your inbox in a minute.', 'contributor-resume' ) ),
+			'mail_test_failed' => array( 'error', __( 'The test email could not be sent. Check how your site sends email (SMTP), then try again.', 'contributor-resume' ) ),
+			'mail_test_wait'   => array( 'warning', __( 'You sent a test a moment ago. Wait a minute and try again.', 'contributor-resume' ) ),
+			'mail_test_nodata' => array( 'info', __( 'There is nothing to put in an email yet. Try again when the first collection has finished.', 'contributor-resume' ) ),
 		);
 
 		if ( ! isset( $messages[ $code ] ) ) {
@@ -941,6 +1019,20 @@ class Cresume_Stats_Admin {
 	}
 
 	/**
+	 * The Emails screen with the stats off: the emails report them, so they
+	 * have to be on first.
+	 */
+	private function render_mail_off() {
+		?>
+		<div class="cresume-card">
+			<h2><?php esc_html_e( 'Stats by email', 'contributor-resume' ); ?></h2>
+			<p><?php esc_html_e( 'The emails report on the stats of your plugins and themes, so the stats have to be on first. Turn them on in the Stats tab, then come back here to choose your emails.', 'contributor-resume' ); ?></p>
+			<p><a class="button button-primary" href="<?php echo esc_url( self::page_url() ); ?>"><?php esc_html_e( 'Open Stats', 'contributor-resume' ); ?></a></p>
+		</div>
+		<?php
+	}
+
+	/**
 	 * Collection card: state, failures and the switch to turn it off.
 	 */
 	private function render_status() {
@@ -948,6 +1040,7 @@ class Cresume_Stats_Admin {
 		$state  = Cresume_Stats::state();
 		$format = get_option( 'date_format' ) . ', ' . get_option( 'time_format' );
 		$stale  = $state['last_complete'] && ( time() - (int) $state['last_complete'] ) > 36 * HOUR_IN_SECONDS;
+		$mail   = $this->mail_line();
 		?>
 		<section class="cresume-card cresume-stats-status" id="cresume-stats-status">
 			<h2><?php esc_html_e( 'Daily collection', 'contributor-resume' ); ?></h2>
@@ -1019,6 +1112,12 @@ class Cresume_Stats_Admin {
 
 				<dt><?php esc_html_e( 'Next collection', 'contributor-resume' ); ?></dt>
 				<dd><?php echo esc_html( wp_date( $format, Cresume_Stats_Collector::next_collection() ) ); ?></dd>
+
+				<dt><?php esc_html_e( 'Your emails', 'contributor-resume' ); ?></dt>
+				<dd>
+					<?php echo esc_html( $mail['text'] ); ?>
+					<span class="cresume-stats-sub"> · <a href="<?php echo esc_url( self::mail_url() ); ?>"><?php echo esc_html( $mail['link'] ); ?></a></span>
+				</dd>
 			</dl>
 
 			<?php if ( $status['failed'] ) : ?>
@@ -1041,6 +1140,49 @@ class Cresume_Stats_Admin {
 			</form>
 		</section>
 		<?php
+	}
+
+	/**
+	 * What the collection card says about the emails of the user who is looking
+	 * (they are personal, so it is never about anybody else): each schedule that
+	 * is on with what it sends, or «Off», and the label of the link to the Emails
+	 * tab that goes with it. It reads the saved choices, nothing from the request.
+	 *
+	 * @return array text and link (the label of the link).
+	 */
+	private function mail_line() {
+		$prefs = Cresume_Stats_Mail::prefs( get_current_user_id() );
+		$names = array(
+			'daily'   => __( 'Daily', 'contributor-resume' ),
+			'weekly'  => __( 'Weekly', 'contributor-resume' ),
+			'monthly' => __( 'Monthly', 'contributor-resume' ),
+		);
+		$modes = array(
+			'summary' => __( 'Summary', 'contributor-resume' ),
+			'alerts'  => __( 'Alerts only', 'contributor-resume' ),
+		);
+		$on    = array();
+
+		foreach ( Cresume_Stats_Mail::SCHEDULES as $schedule ) {
+			if ( isset( $names[ $schedule ], $prefs[ $schedule ], $modes[ $prefs[ $schedule ] ] ) ) {
+				/* translators: 1: schedule (Daily, Weekly or Monthly), 2: what it sends (Summary or Alerts only) */
+				$on[] = sprintf( __( '%1$s: %2$s', 'contributor-resume' ), $names[ $schedule ], $modes[ $prefs[ $schedule ] ] );
+			}
+		}
+
+		if ( ! $on ) {
+			return array(
+				'text' => __( 'Off', 'contributor-resume' ),
+				'link' => __( 'Set up', 'contributor-resume' ),
+			);
+		}
+
+		// With a context: «Change» is also the heading of the column of changes in
+		// the tables (a noun), and this one is the verb of a link.
+		return array(
+			'text' => implode( ' · ', $on ),
+			'link' => _x( 'Change', 'link to change your email settings', 'contributor-resume' ),
+		);
 	}
 
 	/**
@@ -1204,7 +1346,7 @@ class Cresume_Stats_Admin {
 	 * @param string $url  Base URL (the Stats screen by default).
 	 * @return string
 	 */
-	private static function notice_url( $code, $url = '' ) {
+	public static function notice_url( $code, $url = '' ) {
 		return add_query_arg(
 			array(
 				'cresume_notice' => $code,

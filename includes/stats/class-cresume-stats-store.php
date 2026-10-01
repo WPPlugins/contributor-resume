@@ -754,23 +754,27 @@ class Cresume_Stats_Store {
 	 * @param int    $results    Total results WordPress.org reports.
 	 * @param string $positions  JSON object item_id => position (0 = not in the first 100).
 	 * @param string $top        JSON list of [slug, installs].
+	 * @param string $neighbors  JSON object item_id => list of [position, slug, installs], the
+	 *                           entries around each own position, or '' for none.
 	 */
-	public static function upsert_ranking( $keyword_id, $day, $results, $positions, $top ) {
+	public static function upsert_ranking( $keyword_id, $day, $results, $positions, $top, $neighbors = '' ) {
 		global $wpdb;
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table of this plugin; a write, nothing to cache.
 		$wpdb->query(
 			$wpdb->prepare(
-				"INSERT INTO {$wpdb->prefix}cresume_stats_rankings (keyword_id, day, results, positions, top) VALUES (%d, %s, %d, %s, %s)
-				ON DUPLICATE KEY UPDATE results = %d, positions = %s, top = %s",
+				"INSERT INTO {$wpdb->prefix}cresume_stats_rankings (keyword_id, day, results, positions, top, neighbors) VALUES (%d, %s, %d, %s, %s, NULLIF(%s, ''))
+				ON DUPLICATE KEY UPDATE results = %d, positions = %s, top = %s, neighbors = NULLIF(%s, '')",
 				$keyword_id,
 				$day,
 				$results,
 				$positions,
 				$top,
+				$neighbors,
 				$results,
 				$positions,
-				$top
+				$top,
+				$neighbors
 			)
 		);
 	}
@@ -1029,8 +1033,8 @@ class Cresume_Stats_Store {
 	}
 
 	/**
-	 * Keep the daily top list of searches for 90 days and one per week
-	 * (Mondays) after that. Own positions are never thinned.
+	 * Keep the daily top list and the neighbours of searches for 90 days and
+	 * one per week (Mondays) after that. Own positions are never thinned.
 	 *
 	 * @param string $before UTC day (Y-m-d): rows older than this are thinned.
 	 */
@@ -1042,9 +1046,211 @@ class Cresume_Stats_Store {
 			$wpdb->prepare(
 				"UPDATE {$wpdb->prefix}cresume_stats_rankings r
 				INNER JOIN {$wpdb->prefix}cresume_stats_keywords k ON k.id = r.keyword_id
-				SET r.top = NULL
+				SET r.top = NULL, r.neighbors = NULL
 				WHERE k.kind = 1 AND r.day < %s AND WEEKDAY(r.day) <> 0 AND r.top IS NOT NULL",
 				$before
+			)
+		);
+	}
+
+	/*
+	 * Events (what changed between two readings, see Cresume_Stats_Events).
+	 */
+
+	/**
+	 * Store an event. The unique key makes detection idempotent: the same event
+	 * of the same day is never stored twice, so ids stay put and a repeated
+	 * collection adds nothing.
+	 *
+	 * @param string $day        UTC day (Y-m-d) of the collection.
+	 * @param string $topic      Topic (one of Cresume_Stats_Events::TOPICS).
+	 * @param string $code       Code within the topic.
+	 * @param int    $item_id    Item id (0 when the event is not about one item).
+	 * @param int    $keyword_id Keyword id (0 when it is not about a keyword).
+	 * @param array  $data       Small set of figures for the message.
+	 * @return int Id of the new event, or 0 when it already existed (or failed).
+	 */
+	public static function insert_event( $day, $topic, $code, $item_id, $keyword_id, array $data ) {
+		global $wpdb;
+
+		$json = wp_json_encode( (object) $data );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table of this plugin; a write, nothing to cache.
+		$inserted = $wpdb->query(
+			$wpdb->prepare(
+				"INSERT IGNORE INTO {$wpdb->prefix}cresume_stats_events (day, topic, code, item_id, keyword_id, data) VALUES (%s, %s, %s, %d, %d, %s)",
+				$day,
+				$topic,
+				$code,
+				$item_id,
+				$keyword_id,
+				false === $json ? '{}' : $json
+			)
+		);
+
+		return $inserted ? (int) $wpdb->insert_id : 0;
+	}
+
+	/**
+	 * Events stored after an id and not older than a day, oldest first. The
+	 * shape is the one the `cresume_stats_events` action passes.
+	 *
+	 * @param int    $after_id  Last id already used.
+	 * @param string $since_day First UTC day (Y-m-d) to include.
+	 * @param int    $limit     Maximum events.
+	 * @return array[] id, day, topic, code, item_id, keyword_id, data (array).
+	 */
+	public static function events_after( $after_id, $since_day, $limit = 500 ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table of this plugin; a mail needs the current list.
+		$rows = (array) $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT id, day, topic, code, item_id, keyword_id, data FROM {$wpdb->prefix}cresume_stats_events WHERE id > %d AND day >= %s ORDER BY id LIMIT %d",
+				$after_id,
+				$since_day,
+				$limit
+			)
+		);
+
+		$events = array();
+
+		foreach ( $rows as $row ) {
+			$data     = json_decode( (string) $row->data, true );
+			$events[] = array(
+				'id'         => (int) $row->id,
+				'day'        => (string) $row->day,
+				'topic'      => (string) $row->topic,
+				'code'       => (string) $row->code,
+				'item_id'    => (int) $row->item_id,
+				'keyword_id' => (int) $row->keyword_id,
+				'data'       => is_array( $data ) ? $data : array(),
+			);
+		}
+
+		return $events;
+	}
+
+	/**
+	 * Highest event id stored.
+	 *
+	 * @return int 0 when there are no events.
+	 */
+	public static function max_event_id() {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table of this plugin; a mail needs the current value.
+		return (int) $wpdb->get_var( "SELECT MAX(id) FROM {$wpdb->prefix}cresume_stats_events" );
+	}
+
+	/**
+	 * Whether an event of a topic and code about an item exists from a day on.
+	 *
+	 * @param string $topic     Topic.
+	 * @param string $code      Code.
+	 * @param int    $item_id   Item id.
+	 * @param string $since_day First UTC day (Y-m-d) to look at.
+	 * @return bool
+	 */
+	public static function event_since( $topic, $code, $item_id, $since_day ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table of this plugin; the detector needs the current answer.
+		$found = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT 1 FROM {$wpdb->prefix}cresume_stats_events WHERE topic = %s AND code = %s AND item_id = %d AND day >= %s LIMIT 1",
+				$topic,
+				$code,
+				$item_id,
+				$since_day
+			)
+		);
+
+		return null !== $found;
+	}
+
+	/**
+	 * Delete the events older than a day.
+	 *
+	 * @param string $day UTC day (Y-m-d): events before it are deleted.
+	 */
+	public static function delete_events_before( $day ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table of this plugin; a write, nothing to cache.
+		$wpdb->query(
+			$wpdb->prepare(
+				"DELETE FROM {$wpdb->prefix}cresume_stats_events WHERE day < %s",
+				$day
+			)
+		);
+	}
+
+	/**
+	 * The latest reading before a day (the last row with active installs) of
+	 * every tracked item, in one query.
+	 *
+	 * @param string $day UTC day (Y-m-d): readings before it count.
+	 * @return object[] item_id, day, installs, rating, num_ratings, support_threads, support_resolved.
+	 */
+	public static function previous_readings( $day ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom tables of this plugin; the detector needs the current rows.
+		return (array) $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT d.item_id, d.day, d.installs, d.rating, d.num_ratings, d.support_threads, d.support_resolved FROM {$wpdb->prefix}cresume_stats_daily d
+				INNER JOIN (
+					SELECT d2.item_id, MAX(d2.day) AS last_day FROM {$wpdb->prefix}cresume_stats_daily d2
+					INNER JOIN {$wpdb->prefix}cresume_stats_items i ON i.id = d2.item_id
+					WHERE i.role = 1 AND d2.installs IS NOT NULL AND d2.day < %s
+					GROUP BY d2.item_id
+				) m ON m.item_id = d.item_id AND m.last_day = d.day",
+				$day
+			)
+		);
+	}
+
+	/**
+	 * Every ranking of a day with its keyword.
+	 *
+	 * @param string $day UTC day (Y-m-d).
+	 * @return object[] keyword_id, kind, type, term, label, positions, neighbors.
+	 */
+	public static function rankings_of_day( $day ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom tables of this plugin; the detector needs the current rows.
+		return (array) $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT r.keyword_id, k.kind, k.type, k.term, k.label, r.positions, r.neighbors FROM {$wpdb->prefix}cresume_stats_rankings r
+				INNER JOIN {$wpdb->prefix}cresume_stats_keywords k ON k.id = r.keyword_id
+				WHERE r.day = %s
+				ORDER BY r.keyword_id",
+				$day
+			)
+		);
+	}
+
+	/**
+	 * The latest ranking before a day of every keyword, in one query.
+	 *
+	 * @param string $day UTC day (Y-m-d): rankings before it count.
+	 * @return object[] keyword_id, day, positions, neighbors.
+	 */
+	public static function previous_rankings( $day ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table of this plugin; the detector needs the current rows.
+		return (array) $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT r.keyword_id, r.day, r.positions, r.neighbors FROM {$wpdb->prefix}cresume_stats_rankings r
+				INNER JOIN (
+					SELECT r2.keyword_id, MAX(r2.day) AS last_day FROM {$wpdb->prefix}cresume_stats_rankings r2
+					WHERE r2.day < %s
+					GROUP BY r2.keyword_id
+				) m ON m.keyword_id = r.keyword_id AND m.last_day = r.day",
+				$day
 			)
 		);
 	}

@@ -3,6 +3,15 @@ Contributor Résumé and Insights — Full changelog
 For each release, see the entries below. The latest version is always at the top.
 The current release notes also live in readme.txt under "== Changelog ==".
 
+= 1.5.0 =
+* New: Email reports of your stats. Each user chooses a daily, weekly or monthly email, and for each one a summary of the period or only the alerts. Off by default, one email a day at most, sent by your own site to the address of your user account.
+* New: Alerts for what changed since the last collection: big changes in downloads, active installs moving to another range, new reviews, the average rating, more open support threads and plugins not tested with a new WordPress version. You choose the topics and the plugins or themes.
+* New: Position alerts for searches and tag pages: entering or leaving the top 10 or the first page, reaching or losing number one, and jumps of 3, 5 or 10 places.
+* New: The daily collection records the plugins right above and below yours in every search and tag page, so an alert can tell which plugin overtook yours, or which one you overtook.
+* New: A test email button, with the last email sent and the last error, in the Emails tab next to Stats.
+* New: The `cresume_stats_events` action, for developers who want the events of each collection somewhere else.
+* Fix: An empty answer from WordPress.org is no longer taken as real. A search or tag page that comes back empty leaves that day without a position instead of recording it as not in the first 100, and an empty review feed keeps the reviews already stored.
+
 = 1.4.2 =
 * Fix: The résumé settings and Stats screens showed an empty heading and no page name in the browser tab, and opening them on PHP 8.1 or later logged a strip_tags() deprecation notice.
 * Fix: Checking a new WordPress.org or GitHub username on the settings screen logged an Array to string conversion warning and put the résumé sections back in their default order, losing the order you had chosen.

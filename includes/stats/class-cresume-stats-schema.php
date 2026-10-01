@@ -10,14 +10,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Five tables per site, created only when the stats module is enabled on
+ * Six tables per site, created only when the stats module is enabled on
  * that site (never on plugin activation). Every `day` column is a UTC date.
  *
  * - items:         one row per plugin or theme the module knows about.
  * - daily:         one row per item and day (downloads, installs, ratings…).
  * - keywords:      one row per search term (kind 1) or plugin tag (kind 2).
  * - keyword_items: which tracked items each keyword belongs to.
- * - rankings:      one row per keyword and day (positions and the top list).
+ * - rankings:      one row per keyword and day (positions, the top list and
+ *                  the neighbours of each own position).
+ * - events:        what changed between two readings (Cresume_Stats_Events).
  */
 class Cresume_Stats_Schema {
 
@@ -25,9 +27,11 @@ class Cresume_Stats_Schema {
 	 * Schema version. Bump it when a table definition changes: install()
 	 * runs dbDelta() again, plus any migration dbDelta cannot do.
 	 *
+	 * 2: `rankings.neighbors` and the `events` table (1.5.0).
+	 *
 	 * @var int
 	 */
-	const DB_VERSION = 1;
+	const DB_VERSION = 2;
 
 	/**
 	 * Option holding the installed schema version (per site).
@@ -41,7 +45,7 @@ class Cresume_Stats_Schema {
 	 *
 	 * @var string[]
 	 */
-	const TABLES = array( 'items', 'daily', 'keywords', 'keyword_items', 'rankings' );
+	const TABLES = array( 'items', 'daily', 'keywords', 'keyword_items', 'rankings', 'events' );
 
 	/**
 	 * Whether the tables exist at the current schema version.
@@ -65,7 +69,8 @@ class Cresume_Stats_Schema {
 	 * Create or upgrade every table with dbDelta().
 	 *
 	 * `type` and `kind` are TINYINT so the unique keys on a utf8mb4 varchar(191)
-	 * still fit the 767-byte index limit of older InnoDB row formats.
+	 * still fit the 767-byte index limit of older InnoDB row formats. The unique
+	 * key of `events` (a date, two short varchars and two ids) takes 259 bytes.
 	 */
 	public static function install() {
 		global $wpdb;
@@ -136,8 +141,21 @@ day date NOT NULL,
 results int(10) unsigned DEFAULT NULL,
 positions text,
 top text,
+neighbors text,
 PRIMARY KEY  (keyword_id,day),
 KEY day (day)
+) {$collate};",
+				"CREATE TABLE {$wpdb->prefix}cresume_stats_events (
+id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+day date NOT NULL,
+topic varchar(20) NOT NULL DEFAULT '',
+code varchar(40) NOT NULL DEFAULT '',
+item_id bigint(20) unsigned NOT NULL DEFAULT 0,
+keyword_id bigint(20) unsigned NOT NULL DEFAULT 0,
+data text,
+PRIMARY KEY  (id),
+UNIQUE KEY event (day,topic,code,item_id,keyword_id),
+KEY topic_item (topic,item_id,day)
 ) {$collate};",
 			)
 		);
@@ -154,7 +172,7 @@ KEY day (day)
 		global $wpdb;
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Removes this plugin's own tables on uninstall or when the user deletes the stats history.
-		$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}cresume_stats_items, {$wpdb->prefix}cresume_stats_daily, {$wpdb->prefix}cresume_stats_keywords, {$wpdb->prefix}cresume_stats_keyword_items, {$wpdb->prefix}cresume_stats_rankings" );
+		$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}cresume_stats_items, {$wpdb->prefix}cresume_stats_daily, {$wpdb->prefix}cresume_stats_keywords, {$wpdb->prefix}cresume_stats_keyword_items, {$wpdb->prefix}cresume_stats_rankings, {$wpdb->prefix}cresume_stats_events" );
 
 		delete_option( self::VERSION_OPTION );
 	}

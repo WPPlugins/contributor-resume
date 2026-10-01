@@ -4,7 +4,7 @@ Tags: contributor, resume, stats, analytics, rank tracker
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.4.2
+Stable tag: 1.5.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -62,6 +62,9 @@ If you publish plugins or themes on WordPress.org, turn on the Stats tab and it 
 * Keyword rank tracking in the WordPress.org search: add the searches people use to find each plugin or theme (up to 10 each) and follow its position every day, along with the top 10 of every search
 * Tag pages: the position and page of each plugin in its tags on WordPress.org
 * Alerts for what needs you: open support threads, new releases, big changes in downloads, new reviews and plugins not yet tested with the current WordPress
+* Email reports for each user: a daily, weekly or monthly email, each with a summary of the period or only the alerts. Off by default, one email a day at most, and sent by your own site with no mailing service
+* Email alerts when something changes: big moves in downloads, active installs moving to another range, new reviews, the average rating, more open support threads and plugins not tested with a new WordPress
+* Position alerts for searches and tags: entering or leaving the top 10 or the first page, reaching number one, jumps of several places, and which plugin overtook yours
 * A page for every plugin or theme, sortable tables and charts, with the view you last used remembered in your browser
 * CSV export of every view
 * A dashboard widget each user sets up: which plugins or themes, which figures, the period, the order and the alerts
@@ -80,6 +83,7 @@ A well-structured, always-current contributor page is proof of your work — for
 3. Type your WordPress.org username (and, optionally, your GitHub username) and press "Check & build my résumé".
 4. Press "Create my résumé page", or add the "Contributor Résumé" block (or the `[contributor_resume]` shortcode) to any page.
 5. Optionally, open the Stats tab next to the résumé settings and press "Start collecting stats" to track your plugins and themes.
+6. Optionally, open the Emails tab, next to Stats, and choose a daily, weekly or monthly email, with a summary or only the alerts.
 
 == Frequently Asked Questions ==
 
@@ -122,6 +126,18 @@ Yes. Add up to 10 search keywords to each plugin or theme in the Stats tab, and 
 = Do I need an account with an external analytics service? =
 
 No. The stats are read directly from the public WordPress.org APIs and stored in your own database. There is no sign-up, no API key and no third-party dashboard, and every view can be exported to CSV.
+
+= Can it email me reports and alerts? =
+
+Yes. In the Emails tab, next to Stats, choose what you want for each schedule: a daily, weekly or monthly email, each one with a summary of the period or only the alerts. Nothing is sent until you turn a schedule on, each administrator sets up their own emails, and you get one email a day at most. The emails are sent by your own site to the address of your user account: there is no mailing service and no sign-up.
+
+= What do the email alerts cover? =
+
+Big changes in downloads, active installs moving to another range, new reviews, a change in the average rating, more open support threads and plugins not tested with a new WordPress version. For positions, in searches and in tag pages: entering or leaving the top 10 or the first page, reaching or losing number one, jumps of 3, 5 or 10 places, and which plugin overtook yours or was overtaken by it. You choose which of these you want and for which plugins or themes. Tag pages are read once a week, so their alerts arrive the day each tag is read.
+
+= I do not receive the emails. What should I check? =
+
+Open the Emails tab, next to Stats, and press "Send me a test email". The emails go out with the mail function of WordPress, like a password reset email, so if those do not arrive either, your site needs an SMTP plugin or a transactional email service. The same screen shows the last email sent and the last error. The emails are sent after the daily collection, which runs with WP-Cron: on a site with very few visits it can run late.
 
 = How many plugins, themes and keywords are tracked? =
 
@@ -180,43 +196,23 @@ Reads your public GitHub profile and your most-starred public repositories.
 
 == Changelog ==
 
-= 1.4.2 =
-Fixes two PHP notices reported in the forums: the settings and Stats screens get their title back, and checking a new username no longer resets the order of your sections. The quick look and search positions now end their period on the last day with data.
+= 1.5.0 =
+Email reports and alerts for your plugin and theme stats: daily, weekly or monthly, with a summary or only the alerts, including search and tag positions and which plugin overtook yours. Off by default, one email a day at most, sent by your own site.
 
-* Fix: The résumé settings and Stats screens showed an empty heading and no page name in the browser tab, and opening them on PHP 8.1 or later logged a strip_tags() deprecation notice.
-* Fix: Checking a new WordPress.org or GitHub username on the settings screen logged an Array to string conversion warning and put the résumé sections back in their default order, losing the order you had chosen.
-* Fix: The quick look at another author and the change in search positions now end their period on the last day with data, like the rest of the Stats screen. A quick look viewed the day after it was taken counted its last day as zero downloads and showed a false drop, and the change in positions could cover fewer days than the period chosen while the daily collection had not run.
-
-= 1.4.1 =
-Stats screen improvements: boxes you can move, fold and hide, the figure of each day when hovering a chart, notes you can choose, and fixes for the last day of downloads and the all-time total.
-
-* Improved: The page of each plugin or theme shows its boxes in two columns without gaps. Move, fold or hide them as on the dashboard, and your order is kept. A selector opens another plugin or theme without going back to the overview.
-* Improved: Charts show the figure of each day when you hover them.
-* Improved: Choose which kinds of notes Needs attention shows and how many reviews and search positions each page lists, and hide columns of the plugins table from Screen Options.
-* Improved: The downloads chart and the notes next to it are the same height.
-* Improved: In the dashboard widget, the list of plugins and themes only shows when you choose to pick them, and it keeps what you picked.
-* Fix: Until the daily collection ran, the last day of the period counted as zero downloads, which lowered the totals and drew a false drop. The period now ends on the last day with data.
-* Fix: All-time downloads could show fewer than the downloads of the last 12 months for a young plugin.
-* Fix: The active installs chart of a plugin or theme now covers the period chosen, like the downloads chart, instead of only the days tracked so far.
-* Fix: The Search figure can now be translated as a noun.
-
-= 1.4.0 =
-* New: Stats of the plugins and themes you publish on WordPress.org, in a new Stats tab next to the résumé settings and in the toolbar account menu. Off by default. Once on, it collects every day in the background downloads (with two years of history from the first day), active installs, version adoption, ratings, support threads, reviews, language packs and translations in progress.
-* New: Search keywords. Add the searches people use to find each plugin or theme, up to 10 each, and follow its position every day along with the top 10 of every search. The tags of your plugins are followed too, with the position and page in each tag page of WordPress.org.
-* New: A page for every plugin or theme, sortable tables, charts and alerts for open support threads, new releases, big changes in downloads, new reviews and plugins not tested with the current WordPress. The period, the type and the sorting you last used are remembered in your browser.
-* New: CSV export of the daily stats, the searches, the tags, the top of each search and the version adoption.
-* New: A dashboard widget each user sets up from Configure: which plugins or themes, which figures, the period, the order, the number of rows and the alerts, in four layouts.
-* New: A quick look at another author: today's figures and 90 days of downloads, up to three authors a day, as a snapshot that expires after 24 hours.
-* New: The stats follow the WordPress.org username of your résumé. The history of a previous username is kept and comes back if you switch back.
-* New: WP-CLI commands under `wp cresume stats`.
-* Fix: On multisite, deleting the plugin now removes its data from every site of the network, and deactivating it for the whole network clears the scheduled refresh of every site. Until now only the main site was cleaned.
+* New: Email reports of your stats. Each user chooses a daily, weekly or monthly email, and for each one a summary of the period or only the alerts. Off by default, one email a day at most, sent by your own site to the address of your user account.
+* New: Alerts for what changed since the last collection: big changes in downloads, active installs moving to another range, new reviews, the average rating, more open support threads and plugins not tested with a new WordPress version. You choose the topics and the plugins or themes.
+* New: Position alerts for searches and tag pages: entering or leaving the top 10 or the first page, reaching or losing number one, and jumps of 3, 5 or 10 places.
+* New: The daily collection records the plugins right above and below yours in every search and tag page, so an alert can tell which plugin overtook yours, or which one you overtook.
+* New: A test email button, with the last email sent and the last error, in the Emails tab next to Stats.
+* New: The `cresume_stats_events` action, for developers who want the events of each collection somewhere else.
+* Fix: An empty answer from WordPress.org is no longer taken as real. A search or tag page that comes back empty leaves that day without a position instead of recording it as not in the first 100, and an empty review feed keeps the reviews already stored.
 
 For older changelog entries, please check the [changelog.txt](https://plugins.svn.wordpress.org/contributor-resume/trunk/changelog.txt) file
 
 == Upgrade Notice ==
 
-= 1.4.2 =
-Fixes two PHP notices reported in the forums: the settings and Stats screens get their title back, and checking a new username no longer resets the order of your sections. The quick look and search positions now end their period on the last day with data.
+= 1.5.0 =
+Email reports and alerts for your plugin and theme stats: daily, weekly or monthly, with a summary or only the alerts, including search and tag positions and which plugin overtook yours. Off by default, one email a day at most, sent by your own site.
 
 == Support ==
 

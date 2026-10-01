@@ -1131,3 +1131,94 @@ div.cresume-stats-back {
 	gap: 6px;
 	margin: 0;
 }
+
+/* Emails: the choices of each user and where the emails go */
+
+.cresume-stats-mail {
+	max-width: 860px;
+}
+
+.cresume-stats-mail-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 14px 20px;
+	margin: 0 0 12px;
+}
+
+.cresume-stats-mail-field {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin: 0 0 16px;
+}
+
+.cresume-stats-mail-grid .cresume-stats-mail-field {
+	margin: 0;
+}
+
+.cresume-stats-mail-field select {
+	align-self: flex-start;
+	max-width: 100%;
+}
+
+.cresume-stats-mail-grid .cresume-stats-mail-field select {
+	align-self: stretch;
+}
+
+.cresume-stats-mail .cresume-inline {
+	margin: 0 16px 4px 0;
+}
+
+.cresume-stats-mail-fieldset {
+	margin: 0 0 16px;
+	padding: 0;
+	border: 0;
+}
+
+.cresume-stats-mail-fieldset legend {
+	margin: 0 0 6px;
+	padding: 0;
+	font-weight: 600;
+}
+
+.cresume-stats-mail-topics {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 6px 20px;
+}
+
+.cresume-stats-mail-pick {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 4px 12px;
+	max-height: 180px;
+	margin-top: 8px;
+	padding: 8px;
+	overflow: auto;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+}
+
+.cresume-stats-mail-pick .description {
+	grid-column: 1 / -1;
+	margin: 4px 0 0;
+}
+
+/* The list only matters with «Only the ones I pick». Hidden, not disabled, so
+   the picks already made are sent and kept (as in the widget settings). */
+
+.cresume-stats-mail-scope:has(input[value="all"]:checked) .cresume-stats-mail-pick {
+	display: none;
+}
+
+.cresume-stats-mail .notice.inline {
+	margin: 0 0 16px;
+}
+
+@media screen and (max-width: 782px) {
+	.cresume-stats-mail-grid,
+	.cresume-stats-mail-topics,
+	.cresume-stats-mail-pick {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}

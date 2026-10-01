@@ -556,18 +556,13 @@ class Cresume_Stats_Query {
 		$movers = array();
 
 		foreach ( $items as $item ) {
-			if ( null === $item['delta'] || ( $item['cur'] + $item['prev'] ) < self::ALERT_DOWNLOADS || abs( $item['delta'] ) < self::ALERT_CHANGE ) {
+			$move = self::download_move( $item, $b );
+
+			if ( ! $move ) {
 				continue;
 			}
 
-			$in_prev = self::release_between( $item['releases'], $b['prev_from'], $b['prev_to'] );
-			$in_cur  = self::release_between( $item['releases'], $b['from'], $b['to'] );
-
-			// A drop after a release in the previous period is what auto-updates
-			// leave behind: updates count as downloads. Nothing to look at.
-			if ( $item['delta'] < 0 && $in_prev ) {
-				continue;
-			}
+			$in_cur = $move['release'];
 
 			$text = sprintf(
 				/* translators: 1: downloads in the period, 2: period, e.g. "30 days", 3: downloads in the previous period */
@@ -585,7 +580,7 @@ class Cresume_Stats_Query {
 			$movers[] = array(
 				'weight' => abs( $item['delta'] ),
 				'alert'  => array(
-					'kind'  => $item['delta'] > 0 ? 'good' : 'bad',
+					'kind'  => 'up' === $move['dir'] ? 'good' : 'bad',
 					'topic' => 'downloads',
 					'label' => __( 'Downloads', 'contributor-resume' ),
 					/* translators: 1: plugin name, 2: signed percentage, e.g. +146% */
@@ -671,6 +666,33 @@ class Cresume_Stats_Query {
 		}
 
 		return $alerts;
+	}
+
+	/**
+	 * Whether the downloads of an item moved enough to be worth a note: the
+	 * rule of the «Downloads» notes of the panel, shared with the events.
+	 *
+	 * @param array $item Item of items() (needs delta, cur, prev, releases).
+	 * @param array $b    Bounds of the period (see bounds()).
+	 * @return array|null null when there is nothing to say; otherwise `dir`
+	 *                    ('up' or 'down') and `release`, the release that falls
+	 *                    in the period ([day, version]) or null.
+	 */
+	public static function download_move( array $item, array $b ) {
+		if ( null === $item['delta'] || ( $item['cur'] + $item['prev'] ) < self::ALERT_DOWNLOADS || abs( $item['delta'] ) < self::ALERT_CHANGE ) {
+			return null;
+		}
+
+		// A drop after a release in the previous period is what auto-updates
+		// leave behind: updates count as downloads. Nothing to look at.
+		if ( $item['delta'] < 0 && self::release_between( $item['releases'], $b['prev_from'], $b['prev_to'] ) ) {
+			return null;
+		}
+
+		return array(
+			'dir'     => $item['delta'] > 0 ? 'up' : 'down',
+			'release' => self::release_between( $item['releases'], $b['from'], $b['to'] ),
+		);
 	}
 
 	/**

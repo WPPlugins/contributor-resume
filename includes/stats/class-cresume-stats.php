@@ -41,6 +41,8 @@ class Cresume_Stats {
 
 		( new Cresume_Stats_Admin() )->init();
 		Cresume_Stats_Boxes::init();
+		Cresume_Stats_Mail::init();
+		Cresume_Stats_Mail_Admin::init();
 		( new Cresume_Stats_Export() )->init();
 		( new Cresume_Stats_Widget() )->init();
 	}
@@ -223,6 +225,7 @@ class Cresume_Stats {
 		Cresume_Stats_Collector::unschedule_all();
 		Cresume_Stats_Schema::drop();
 		delete_option( Cresume_Stats_Collector::RUN_OPTION );
+		delete_option( Cresume_Stats_Events::WP_SEEN_OPTION );
 
 		self::update_state(
 			array(

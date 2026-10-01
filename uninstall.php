@@ -28,7 +28,9 @@ function cresume_uninstall_site() {
 	wp_clear_scheduled_hook( 'cresume_refresh_tick' );
 	wp_clear_scheduled_hook( 'cresume_stats_hourly' );
 	wp_clear_scheduled_hook( 'cresume_stats_tick' );
+	wp_clear_scheduled_hook( 'cresume_stats_mail' );
 	delete_option( 'cresume_stats_lock' );
+	delete_option( 'cresume_stats_mail_lock' );
 
 	// Respect the "keep settings and cached data" choice.
 	if ( $keep ) {
@@ -49,15 +51,21 @@ function cresume_uninstall_site() {
 	);
 
 	// Stats module: its tables, its options (the last quick look at another
-	// author and its log included) and the widget settings of every user on
-	// this site (user options carry the site prefix).
+	// author and its log included, the day the emails were last served and the
+	// WordPress version the compatibility events saw) and the widget, box and
+	// email settings of every user on this site (user options carry the site
+	// prefix).
 	Cresume_Stats_Schema::drop();
 	delete_option( 'cresume_stats' );
 	delete_option( 'cresume_stats_run' );
 	delete_option( 'cresume_stats_peek' );
 	delete_option( 'cresume_stats_peek_log' );
+	delete_option( 'cresume_stats_mail_day' );
+	delete_option( 'cresume_stats_wp_seen' );
 	delete_metadata( 'user', 0, $wpdb->get_blog_prefix() . 'cresume_stats_widget', '', true );
 	delete_metadata( 'user', 0, $wpdb->get_blog_prefix() . 'cresume_stats_boxes', '', true );
+	delete_metadata( 'user', 0, $wpdb->get_blog_prefix() . 'cresume_stats_mail', '', true );
+	delete_metadata( 'user', 0, $wpdb->get_blog_prefix() . 'cresume_stats_mail_sent', '', true );
 
 	return false;
 }

@@ -30,7 +30,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * Phases, each a list of units rebuilt from the database when it starts:
  * catalog (one per type) → items (downloads, versions, packs, locales in
- * progress, reviews) → rankings (searches daily, tags weekly) → close.
+ * progress, reviews) → rankings (searches daily, tags weekly) → close (the
+ * events of the day, then the housekeeping).
  * A failing unit goes back to the end of its phase, up to three attempts, and
  * is then recorded as failed for the day; the collection goes on without it.
  */
@@ -86,6 +87,14 @@ class Cresume_Stats_Collector {
 	 */
 	const TOP_SEARCH = 10;
 	const TOP_TAG    = 20;
+
+	/**
+	 * Entries kept above and below each own position of a ranking (the
+	 * neighbours that tell who overtook whom, see Cresume_Stats_Events).
+	 *
+	 * @var int
+	 */
+	const NEIGHBORS = 3;
 
 	/**
 	 * Days the daily top list of searches is kept before thinning to weekly.
@@ -174,6 +183,10 @@ class Cresume_Stats_Collector {
 		if ( ! Cresume_Stats::enabled() ) {
 			return;
 		}
+
+		// First, so it runs every hour whatever happens below: it puts the
+		// sending of the emails back if its event was lost.
+		Cresume_Stats_Mail::heartbeat();
 
 		if ( ! self::is_running() && ! self::due_today() ) {
 			// A quick look waits for the own collection, which is done today.
@@ -296,7 +309,9 @@ class Cresume_Stats_Collector {
 	public static function unschedule_all() {
 		wp_clear_scheduled_hook( self::HEARTBEAT_HOOK );
 		wp_clear_scheduled_hook( self::TICK_HOOK );
+		wp_clear_scheduled_hook( Cresume_Stats_Mail::HOOK );
 		delete_option( self::LOCK_OPTION );
+		delete_option( Cresume_Stats_Mail::LOCK_OPTION );
 	}
 
 	/*
@@ -506,7 +521,7 @@ class Cresume_Stats_Collector {
 
 			case 'rankings':
 				$run['phase'] = 'close';
-				$run['queue'] = array( 'close' );
+				$run['queue'] = array( 'events', 'close' );
 				break;
 
 			default:
@@ -514,6 +529,10 @@ class Cresume_Stats_Collector {
 				$run['queue']    = array();
 				$run['finished'] = time();
 				Cresume_Stats::update_state( array( 'last_complete' => $run['finished'] ) );
+
+				// Only asks for the event: this runs with the lock taken and before
+				// the run is saved, so nothing is sent from here.
+				Cresume_Stats_Mail::schedule( MINUTE_IN_SECONDS );
 				break;
 		}
 
@@ -664,6 +683,12 @@ class Cresume_Stats_Collector {
 
 		if ( 'rank' === $kind ) {
 			return self::unit_rank( $id, $run['day'] );
+		}
+
+		if ( 'events' === $kind ) {
+			$result = Cresume_Stats_Events::detect( $run['day'] );
+
+			return is_wp_error( $result ) ? $result : true;
 		}
 
 		if ( 'close' === $kind ) {
@@ -908,6 +933,20 @@ class Cresume_Stats_Collector {
 		$row = Cresume_Stats_Store::daily_row( (int) $item->id, $day );
 		$num = ( $row && null !== $row->num_ratings ) ? (int) $row->num_ratings : 0;
 
+		// New reviews are found against the list stored until now, so this goes
+		// before it is replaced.
+		$old = json_decode( (string) $item->reviews, true );
+		$old = is_array( $old ) ? $old : array();
+
+		// A feed without reviews for an item that has ratings is the feed
+		// failing: the stored list stays, or every review would look new the
+		// next time it is read.
+		if ( ! $reviews && $old && $num > 0 ) {
+			return true;
+		}
+
+		Cresume_Stats_Events::reviews( $item, $old, $reviews, $day );
+
 		Cresume_Stats_Store::update_reviews( (int) $item->id, (string) wp_json_encode( $reviews ), $num );
 
 		return true;
@@ -953,24 +992,64 @@ class Cresume_Stats_Collector {
 			}
 		}
 
-		// Items this keyword belongs to but that are not in the first 100.
-		foreach ( Cresume_Stats_Store::keyword_item_ids( $keyword_id ) as $item_id ) {
-			if ( ! isset( $positions[ $item_id ] ) ) {
-				$positions[ $item_id ] = 0;
+		// Items this keyword belongs to but that are not in the first 100. An
+		// empty list says nothing about them (WordPress.org failing, or a search
+		// without results): no position is stored for that day, so it is never
+		// read as «left the first 100» and then as «came back».
+		if ( $listing['list'] ) {
+			foreach ( Cresume_Stats_Store::keyword_item_ids( $keyword_id ) as $item_id ) {
+				if ( ! isset( $positions[ $item_id ] ) ) {
+					$positions[ $item_id ] = 0;
+				}
 			}
 		}
 
 		$top = array_slice( $listing['list'], 0, $is_tag ? self::TOP_TAG : self::TOP_SEARCH );
+
+		// The entries around each own position, from the same 100 results.
+		$neighbors = array();
+
+		foreach ( $positions as $item_id => $position ) {
+			$near = $position > 0 ? self::neighbors_of( $listing['list'], $position ) : array();
+
+			if ( $near ) {
+				$neighbors[ $item_id ] = $near;
+			}
+		}
 
 		Cresume_Stats_Store::upsert_ranking(
 			$keyword_id,
 			$day,
 			$listing['results'],
 			(string) wp_json_encode( (object) $positions ),
-			(string) wp_json_encode( $top )
+			(string) wp_json_encode( $top ),
+			$neighbors ? (string) wp_json_encode( (object) $neighbors ) : ''
 		);
 
 		return true;
+	}
+
+	/**
+	 * Up to NEIGHBORS entries above and below a position of a listing, as
+	 * [position, slug, installs] in position order. Pure; public so that the
+	 * test harness can call it.
+	 *
+	 * @param array $list     Listing: [[slug, installs], …], position = index + 1.
+	 * @param int   $position Position of the own item (1 or more).
+	 * @return array[]
+	 */
+	public static function neighbors_of( array $list, $position ) {
+		$position = (int) $position;
+		$near     = array();
+		$last     = min( count( $list ), $position + self::NEIGHBORS );
+
+		for ( $at = max( 1, $position - self::NEIGHBORS ); $at <= $last; $at++ ) {
+			if ( $at !== $position && isset( $list[ $at - 1 ][0] ) ) {
+				$near[] = array( $at, (string) $list[ $at - 1 ][0], isset( $list[ $at - 1 ][1] ) ? (int) $list[ $at - 1 ][1] : 0 );
+			}
+		}
+
+		return $near;
 	}
 
 	/**
@@ -995,13 +1074,17 @@ class Cresume_Stats_Collector {
 	}
 
 	/**
-	 * Close the day: thin old top lists and invalidate cached reads.
+	 * Close the day: thin old top lists, forget old events and invalidate
+	 * cached reads.
 	 *
 	 * @param string $day UTC day (Y-m-d).
 	 * @return true
 	 */
 	private static function unit_close( $day ) {
-		Cresume_Stats_Store::thin_search_tops( gmdate( 'Y-m-d', strtotime( $day . ' 00:00:00 UTC' ) - self::THIN_AFTER_DAYS * DAY_IN_SECONDS ) );
+		$today = strtotime( $day . ' 00:00:00 UTC' );
+
+		Cresume_Stats_Store::thin_search_tops( gmdate( 'Y-m-d', $today - self::THIN_AFTER_DAYS * DAY_IN_SECONDS ) );
+		Cresume_Stats_Store::delete_events_before( gmdate( 'Y-m-d', $today - Cresume_Stats_Events::KEEP_DAYS * DAY_IN_SECONDS ) );
 		Cresume_Stats_Store::touch();
 
 		return true;
