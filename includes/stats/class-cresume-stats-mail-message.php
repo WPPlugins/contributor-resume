@@ -726,6 +726,7 @@ class Cresume_Stats_Mail_Message {
 	 */
 	private static function alert_lines( array $events, array $items ) {
 		$keywords = null;
+		$linked   = array();
 		$lines    = array();
 		$compat   = array();
 
@@ -735,6 +736,21 @@ class Cresume_Stats_Mail_Message {
 			}
 
 			$item = $items[ $event['item_id'] ];
+
+			if ( in_array( $event['topic'], array( 'searches', 'tags' ), true ) ) {
+				if ( null === $keywords ) {
+					$keywords = self::keyword_labels();
+					$linked   = Cresume_Stats_Store::linked_pairs();
+				}
+
+				// A position is told only while its keyword is attached to its item,
+				// as in the panel. The pair can be detached after the event was
+				// stored, and 1.5.0 stored events for every tracked item a listing
+				// showed, attached or not.
+				if ( ! isset( $linked[ $event['keyword_id'] ][ $event['item_id'] ] ) ) {
+					continue;
+				}
+			}
 
 			if ( 'compatibility' === $event['topic'] ) {
 				if ( 'behind' === $event['code'] && isset( $event['data']['wp'] ) && is_scalar( $event['data']['wp'] ) ) {
@@ -751,10 +767,6 @@ class Cresume_Stats_Mail_Message {
 				}
 
 				continue;
-			}
-
-			if ( null === $keywords && in_array( $event['topic'], array( 'searches', 'tags' ), true ) ) {
-				$keywords = self::keyword_labels();
 			}
 
 			$line = self::line( $event, $item, (array) $keywords );

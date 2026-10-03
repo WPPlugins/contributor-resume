@@ -231,7 +231,10 @@ class Cresume_Stats_Export {
 	}
 
 	/**
-	 * Positions of the author's items: one row per keyword, day and item.
+	 * Positions of the author's items: one row per keyword, day and item, for
+	 * the keywords attached to each item (the ones the panel shows). A ranking
+	 * also holds the position of the other tracked items its listing shows, and
+	 * those are left out.
 	 *
 	 * @param resource    $out   Output stream.
 	 * @param int         $kind  Kind constant.
@@ -241,7 +244,8 @@ class Cresume_Stats_Export {
 	 * @param string      $to    Last UTC day.
 	 */
 	private function positions( $out, $kind, array $types, $item, $from, $to ) {
-		$tags = Cresume_Stats_Store::KIND_TAG === $kind;
+		$tags   = Cresume_Stats_Store::KIND_TAG === $kind;
+		$linked = Cresume_Stats_Store::linked_pairs();
 
 		self::put( $out, $tags ? array( 'date', 'tag', 'type', 'slug', 'name', 'position', 'in_first_100', 'page', 'plugins_with_tag' ) : array( 'date', 'keyword', 'type', 'slug', 'name', 'position', 'in_first_100', 'results' ) );
 
@@ -255,7 +259,7 @@ class Cresume_Stats_Export {
 					$item_id  = (int) $item_id;
 					$position = (int) $position;
 
-					if ( ( $item && (int) $item->id !== $item_id ) || ! isset( $names[ $item_id ] ) ) {
+					if ( ( $item && (int) $item->id !== $item_id ) || ! isset( $names[ $item_id ], $linked[ (int) $row->keyword_id ][ $item_id ] ) ) {
 						continue;
 					}
 

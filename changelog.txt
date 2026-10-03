@@ -3,6 +3,12 @@ Contributor Résumé and Insights — Full changelog
 For each release, see the entries below. The latest version is always at the top.
 The current release notes also live in readme.txt under "== Changelog ==".
 
+= 1.5.1 =
+* Improved: On the stats page of a plugin or theme, the selector opens the one you choose right away, without the Go button. With the keyboard, choose with the arrow keys and press Enter. The button is still there when JavaScript is off.
+* Fix: Position alerts in the emails and the positions CSV now cover only the keywords attached to each plugin or theme, like the Keywords screen. They also included any other plugin of yours listed in the first 100 results of a search you track for a different one. The `cresume_stats_events` action follows the same rule.
+* Fix: Collecting again on the same day no longer stores a second position alert for the same keyword and plugin when its position changed in between.
+* Fix: If the test email cannot be built, the Emails tab now shows the error instead of the request ending in a fatal error.
+
 = 1.5.0 =
 * New: Email reports of your stats. Each user chooses a daily, weekly or monthly email, and for each one a summary of the period or only the alerts. Off by default, one email a day at most, sent by your own site to the address of your user account.
 * New: Alerts for what changed since the last collection: big changes in downloads, active installs moving to another range, new reviews, the average rating, more open support threads and plugins not tested with a new WordPress version. You choose the topics and the plugins or themes.

@@ -538,10 +538,15 @@ class Cresume_Stats_Events {
 
 	/**
 	 * Positions in searches and tags: the ranking of the day against the last
-	 * one of the same keyword, for every tracked item listed in both, and who
-	 * overtook whom from the neighbours of both readings. Another plugin or
-	 * theme of the same author is not an overtake worth saying, so tracked items
-	 * are left out of the neighbours.
+	 * one of the same keyword, for every tracked item the keyword is attached to
+	 * that has a position in both, and who overtook whom from the neighbours of
+	 * both readings. Another plugin or theme of the same author is not an
+	 * overtake worth saying, so tracked items are left out of the neighbours.
+	 *
+	 * A ranking also holds the position of the other tracked items its listing
+	 * shows (see Cresume_Stats_Collector::unit_rank()). Those are not events: the
+	 * author did not ask to follow that keyword for them, and the panel does not
+	 * show them either.
 	 *
 	 * @param string $day    UTC day (Y-m-d).
 	 * @param array  $events Events stored so far (appended to).
@@ -567,6 +572,13 @@ class Cresume_Stats_Events {
 			$own[ (int) $item->type ][ (string) $item->slug ] = true;
 		}
 
+		$linked = Cresume_Stats_Store::linked_pairs();
+
+		// A change of position already told today: a collection repeated the same
+		// day reads the positions again, and one that moved in between would give
+		// another code for the same keyword and item. The first one stays.
+		$told = Cresume_Stats_Store::position_events_of_day( $day );
+
 		foreach ( $today as $row ) {
 			$keyword_id = (int) $row->keyword_id;
 
@@ -587,7 +599,7 @@ class Cresume_Stats_Events {
 			foreach ( $positions as $item_id => $position ) {
 				$item_id = (int) $item_id;
 
-				if ( ! isset( $tracked[ $type ][ $item_id ], $then[ $item_id ] ) ) {
+				if ( ! isset( $tracked[ $type ][ $item_id ], $linked[ $keyword_id ][ $item_id ], $then[ $item_id ] ) ) {
 					continue;
 				}
 
@@ -595,7 +607,7 @@ class Cresume_Stats_Events {
 				$to   = (int) $position;
 				$code = self::position_code( $kind, $from, $to );
 
-				if ( '' !== $code ) {
+				if ( '' !== $code && ! isset( $told[ $keyword_id ][ $item_id ] ) ) {
 					self::add( $events, $day, $topic, $code, $item_id, $keyword_id, array(
 						'from'  => $from,
 						'to'    => $to,

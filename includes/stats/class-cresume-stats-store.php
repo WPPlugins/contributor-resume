@@ -703,6 +703,30 @@ class Cresume_Stats_Store {
 	}
 
 	/**
+	 * Every keyword and the items it is attached to, in one query. A ranking
+	 * holds the position of every tracked item its listing shows, attached to
+	 * the keyword or not: this tells which of those positions the author follows.
+	 * Items that are no longer tracked keep their keywords, so their history can
+	 * still be exported.
+	 *
+	 * @return array keyword_id => [ item_id => true ].
+	 */
+	public static function linked_pairs() {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table of this plugin; the caller needs the current list.
+		$rows = (array) $wpdb->get_results( "SELECT keyword_id, item_id FROM {$wpdb->prefix}cresume_stats_keyword_items" );
+
+		$pairs = array();
+
+		foreach ( $rows as $row ) {
+			$pairs[ (int) $row->keyword_id ][ (int) $row->item_id ] = true;
+		}
+
+		return $pairs;
+	}
+
+	/**
 	 * Search keywords of a type attached to tracked items (the cap counts
 	 * these; a keyword shared by two items is one search).
 	 *
@@ -1167,6 +1191,36 @@ class Cresume_Stats_Store {
 		);
 
 		return null !== $found;
+	}
+
+	/**
+	 * Keywords and items that already have an event of a change of position of
+	 * a day (the codes of Cresume_Stats_Events::position_code(), not who overtook
+	 * whom, which have a code of their own). The code is part of the unique key,
+	 * so without this a collection repeated the same day could store a second
+	 * event of the same keyword and item with another code.
+	 *
+	 * @param string $day UTC day (Y-m-d).
+	 * @return array keyword_id => [ item_id => true ].
+	 */
+	public static function position_events_of_day( $day ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table of this plugin; the detector needs the current rows.
+		$rows = (array) $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT keyword_id, item_id FROM {$wpdb->prefix}cresume_stats_events WHERE day = %s AND topic IN ('searches', 'tags') AND code NOT IN ('overtaken', 'overtook')",
+				$day
+			)
+		);
+
+		$pairs = array();
+
+		foreach ( $rows as $row ) {
+			$pairs[ (int) $row->keyword_id ][ (int) $row->item_id ] = true;
+		}
+
+		return $pairs;
 	}
 
 	/**

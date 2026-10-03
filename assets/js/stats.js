@@ -3,7 +3,8 @@
  *
  * «Collect now», the progress of a running collection or quick look, the
  * keywords box, the remembered view, the boxes of one plugin or theme (core's
- * postbox.js) and the figure shown when hovering a chart. Every progress
+ * postbox.js), the selector that opens another plugin or theme and the figure
+ * shown when hovering a chart. Every progress
  * request also moves the work forward on the server, so it finishes while this
  * screen is open even where WP-Cron is slow.
  *
@@ -325,9 +326,51 @@
 		} );
 	}
 
+	/**
+	 * Selector of another plugin or theme: choosing one opens it, so its «Go»
+	 * button is only for when scripts are off (core hides it, .hide-if-js).
+	 * Arrow keys change a closed <select> in some browsers: a choice made with
+	 * the keyboard waits for Enter, or every key press would leave the page.
+	 */
+	function initSwitcher() {
+		var select = document.getElementById( 'cresume-stats-item-switch' );
+		var byKeyboard = false;
+
+		if ( ! select || ! select.form ) {
+			return;
+		}
+
+		// The method of the prototype: a field named «submit» would shadow form.submit.
+		function go() {
+			HTMLFormElement.prototype.submit.call( select.form );
+		}
+
+		select.addEventListener( 'keydown', function ( event ) {
+			if ( 'Enter' === event.key ) {
+				event.preventDefault();
+				go();
+
+				return;
+			}
+
+			byKeyboard = true;
+		} );
+
+		select.addEventListener( 'pointerdown', function () {
+			byKeyboard = false;
+		} );
+
+		select.addEventListener( 'change', function () {
+			if ( ! byKeyboard ) {
+				go();
+			}
+		} );
+	}
+
 	initPrefs();
 	initKeywordBox();
 	initProgress();
 	initBoxes();
 	initChartTips();
+	initSwitcher();
 }() );

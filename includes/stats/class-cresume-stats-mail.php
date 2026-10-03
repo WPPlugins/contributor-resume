@@ -865,6 +865,13 @@ class Cresume_Stats_Mail {
 			}
 
 			$result = self::deliver( $user, $message );
+		} catch ( \Throwable $e ) {
+			// A bug while building or sending is told like any other failure of the
+			// test, in the registry and in the notice, instead of ending the request.
+			$result = array(
+				'ok'    => false,
+				'error' => $e->getMessage(),
+			);
 		} finally {
 			if ( $switched ) {
 				restore_previous_locale();

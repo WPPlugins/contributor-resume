@@ -347,9 +347,12 @@ class Cresume_Stats_View {
 
 	/**
 	 * Selector to open the page of another plugin or theme without going back
-	 * to the overview, like the one of the keywords view. A plain GET form with
-	 * a button (no submit on change, which moves keyboard users away while
-	 * they browse the list); the item is validated by the view state.
+	 * to the overview, like the one of the keywords view. A plain GET form, so
+	 * the address says which one is open; the item is validated by the view
+	 * state. Choosing one opens it (assets/js/stats.js, where a choice made with
+	 * the keyboard waits for Enter, so browsing the list with the arrow keys
+	 * does not leave the page). The button is for when scripts are off, and core
+	 * hides it otherwise (.hide-if-js).
 	 *
 	 * @param array $item     Item on screen.
 	 * @param array $state    View state.
@@ -377,7 +380,7 @@ class Cresume_Stats_View {
 					<option value="<?php echo esc_attr( $other['id'] ); ?>" <?php selected( $item['id'], $other['id'] ); ?>><?php echo esc_html( Cresume_Stats_Query::short_name( $other['name'] ) ); ?></option>
 				<?php endforeach; ?>
 			</select>
-			<?php submit_button( _x( 'Go', 'open the page of another plugin or theme', 'contributor-resume' ), 'secondary', '', false ); ?>
+			<?php submit_button( _x( 'Go', 'open the page of another plugin or theme', 'contributor-resume' ), 'secondary hide-if-js', '', false ); ?>
 		</form>
 		<?php
 	}

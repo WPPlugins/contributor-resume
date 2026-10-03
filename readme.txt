@@ -4,7 +4,7 @@ Tags: contributor, resume, stats, analytics, rank tracker
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.5.0
+Stable tag: 1.5.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -196,6 +196,14 @@ Reads your public GitHub profile and your most-starred public repositories.
 
 == Changelog ==
 
+= 1.5.1 =
+Position alerts in the emails and the positions CSV now cover only the keywords attached to each plugin or theme. Also, the stats selector opens the plugin or theme you choose without the Go button.
+
+* Improved: On the stats page of a plugin or theme, the selector opens the one you choose right away, without the Go button. With the keyboard, choose with the arrow keys and press Enter. The button is still there when JavaScript is off.
+* Fix: Position alerts in the emails and the positions CSV now cover only the keywords attached to each plugin or theme, like the Keywords screen. They also included any other plugin of yours listed in the first 100 results of a search you track for a different one. The `cresume_stats_events` action follows the same rule.
+* Fix: Collecting again on the same day no longer stores a second position alert for the same keyword and plugin when its position changed in between.
+* Fix: If the test email cannot be built, the Emails tab now shows the error instead of the request ending in a fatal error.
+
 = 1.5.0 =
 Email reports and alerts for your plugin and theme stats: daily, weekly or monthly, with a summary or only the alerts, including search and tag positions and which plugin overtook yours. Off by default, one email a day at most, sent by your own site.
 
@@ -211,8 +219,8 @@ For older changelog entries, please check the [changelog.txt](https://plugins.sv
 
 == Upgrade Notice ==
 
-= 1.5.0 =
-Email reports and alerts for your plugin and theme stats: daily, weekly or monthly, with a summary or only the alerts, including search and tag positions and which plugin overtook yours. Off by default, one email a day at most, sent by your own site.
+= 1.5.1 =
+Position alerts in the emails and the positions CSV now cover only the keywords attached to each plugin or theme. Also, the stats selector opens the plugin or theme you choose without the Go button.
 
 == Support ==
 
