@@ -1030,6 +1030,38 @@ class Cresume_Stats_Store {
 	}
 
 	/**
+	 * The ranking before the latest one of every keyword of a kind and type
+	 * (the starting point of the «change» column when the period holds no
+	 * earlier reading; see Cresume_Stats_Query::build_rankings()).
+	 *
+	 * @param int $kind Kind constant.
+	 * @param int $type Type constant.
+	 * @return object[] keyword_id, day, positions.
+	 */
+	public static function rankings_before_latest( $kind, $type ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom tables of this plugin; cached by Cresume_Stats_Query::cached().
+		return (array) $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT r.keyword_id, r.day, r.positions FROM {$wpdb->prefix}cresume_stats_rankings r
+				INNER JOIN (
+					SELECT r2.keyword_id, MAX(r2.day) AS prev_day FROM {$wpdb->prefix}cresume_stats_rankings r2
+					INNER JOIN (
+						SELECT r3.keyword_id, MAX(r3.day) AS last_day FROM {$wpdb->prefix}cresume_stats_rankings r3
+						INNER JOIN {$wpdb->prefix}cresume_stats_keywords k ON k.id = r3.keyword_id
+						WHERE k.kind = %d AND k.type = %d
+						GROUP BY r3.keyword_id
+					) l ON l.keyword_id = r2.keyword_id AND r2.day < l.last_day
+					GROUP BY r2.keyword_id
+				) m ON m.keyword_id = r.keyword_id AND m.prev_day = r.day",
+				$kind,
+				$type
+			)
+		);
+	}
+
+	/**
 	 * Every ranking of a kind and type between two days (CSV export).
 	 *
 	 * @param int    $kind Kind constant.

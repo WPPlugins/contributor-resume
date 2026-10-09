@@ -20,7 +20,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  * The view of the Stats tab (period, type, item, keywords filters, sorting)
  * travels in links and GET forms that carry a `cresume_stats_view` nonce. A
  * link without it, or older than the nonce life, opens the default view:
- * nothing is read from the request before that nonce is verified.
+ * nothing is read from the request before that nonce is verified. The sort
+ * links of the tables are core's, so Cresume_Stats_Table gives them that nonce
+ * (print_column_headers()), and an address whose view was not read is
+ * redirected to the plain one (load_screen()).
  *
  * Every handler requires `manage_options` plus its own nonce. On a network
  * that is the administrator of each site, which is enough: everything here
@@ -71,6 +74,14 @@ class Cresume_Stats_Admin {
 	 * @var array|null
 	 */
 	private $state = null;
+
+	/**
+	 * Whether the request asked for a view that was not read, because its view
+	 * nonce is missing or too old. See load_screen().
+	 *
+	 * @var bool
+	 */
+	private $unread = false;
 
 	/**
 	 * Register hooks.
@@ -154,6 +165,14 @@ class Cresume_Stats_Admin {
 		}
 
 		$state = $this->state();
+
+		// A view that was not read does not stay in the address: core's column
+		// headers mark the sorted column from the request, not from the view on
+		// screen (wp-admin/includes/class-wp-list-table.php:1414 in 7.1.3).
+		if ( $this->unread ) {
+			wp_safe_redirect( self::page_url() );
+			exit;
+		}
 
 		if ( $state['peek'] ) {
 			return;
@@ -246,10 +265,15 @@ class Cresume_Stats_Admin {
 		$state = self::apply_prefs( self::default_state(), $prefs );
 
 		if ( ! isset( $_GET['_wpnonce'] ) ) {
+			// A sort without its nonce: a header link printed before 1.5.2.
+			$this->unread = isset( $_GET['orderby'] );
+
 			return self::apply_sort_prefs( $state, $prefs );
 		}
 
 		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), self::VIEW_NONCE ) ) {
+			$this->unread = true;
+
 			return self::apply_sort_prefs( $state, $prefs );
 		}
 

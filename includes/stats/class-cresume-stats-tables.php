@@ -120,6 +120,32 @@ abstract class Cresume_Stats_Table extends WP_List_Table {
 	}
 
 	/**
+	 * Column headers. Core builds the sort links on the address of the request
+	 * (wp-admin/includes/class-wp-list-table.php:1411 in 7.1.3), which carries
+	 * no view nonce when the screen opens from its tab or from «Reset view»:
+	 * the links had none either, and Cresume_Stats_Admin::read_state() dropped
+	 * the sort they asked for. They are built on the URL of the view instead,
+	 * with a fresh nonce and without the feedback of a form handler.
+	 *
+	 * @param bool $with_id Whether to set the id attribute.
+	 */
+	public function print_column_headers( $with_id = true ) {
+		$url     = Cresume_Stats_Admin::view_url( $this->state );
+		$on_view = static function () use ( $url, &$on_view ) {
+			remove_filter( 'set_url_scheme', $on_view );
+
+			return $url;
+		};
+
+		// The address of the request is the first URL core asks for in there.
+		// Only that one is replaced: a plugin may pass every link through
+		// set_url_scheme() later, when core escapes them (`clean_url`).
+		add_filter( 'set_url_scheme', $on_view );
+		parent::print_column_headers( $with_id );
+		remove_filter( 'set_url_scheme', $on_view );
+	}
+
+	/**
 	 * No bulk actions or pagination: no navigation bars.
 	 *
 	 * @param string $which Top or bottom.
@@ -419,6 +445,7 @@ class Cresume_Stats_Rankings_Table extends Cresume_Stats_Table {
 				'item'     => __( 'Plugin', 'contributor-resume' ),
 				'position' => __( 'Position', 'contributor-resume' ),
 				'page'     => __( 'Page', 'contributor-resume' ),
+				'change'   => __( 'Change', 'contributor-resume' ),
 				'results'  => __( 'Plugins with this tag', 'contributor-resume' ),
 				'page_one' => __( 'Active installs for page 1', 'contributor-resume' ),
 				'day'      => __( 'Checked', 'contributor-resume' ),
@@ -550,7 +577,8 @@ class Cresume_Stats_Rankings_Table extends Cresume_Stats_Table {
 	}
 
 	/**
-	 * Change of position within the period.
+	 * Change of position within the period (for a tag page, since its reading
+	 * before the latest when the period holds no other).
 	 *
 	 * @param array $row Ranking.
 	 * @return string HTML.

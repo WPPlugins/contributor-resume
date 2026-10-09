@@ -464,6 +464,19 @@ class Cresume_Stats_Query {
 			$own[ $item->slug ] = (int) $item->id;
 		}
 
+		// Tag pages are read once a week, so a short period rarely holds two
+		// readings: their change then starts at the reading before the latest.
+		$previous = array();
+
+		if ( Cresume_Stats_Store::KIND_TAG === $kind ) {
+			foreach ( Cresume_Stats_Store::rankings_before_latest( $kind, $type ) as $row ) {
+				$previous[ (int) $row->keyword_id ] = array(
+					'day'       => $row->day,
+					'positions' => self::decode_map( $row->positions ),
+				);
+			}
+		}
+
 		$rows = array();
 
 		foreach ( Cresume_Stats_Store::keyword_links( $kind, $type ) as $link ) {
@@ -472,9 +485,15 @@ class Cresume_Stats_Query {
 			$now        = isset( $latest[ $keyword_id ] ) ? $latest[ $keyword_id ] : null;
 			$position   = ( $now && isset( $now['positions'][ $item_id ] ) ) ? (int) $now['positions'][ $item_id ] : null;
 			$before     = null;
+			$start      = isset( $since[ $keyword_id ] ) ? $since[ $keyword_id ] : null;
 
-			if ( $now && isset( $since[ $keyword_id ] ) && $since[ $keyword_id ]['day'] < $now['day'] && isset( $since[ $keyword_id ]['positions'][ $item_id ] ) ) {
-				$before = (int) $since[ $keyword_id ]['positions'][ $item_id ];
+			// No reading in the period before the latest one.
+			if ( $now && ( ! $start || $start['day'] >= $now['day'] ) && isset( $previous[ $keyword_id ] ) ) {
+				$start = $previous[ $keyword_id ];
+			}
+
+			if ( $now && $start && $start['day'] < $now['day'] && isset( $start['positions'][ $item_id ] ) ) {
+				$before = (int) $start['positions'][ $item_id ];
 			}
 
 			$leader = ( $now && isset( $now['top'][0][0] ) ) ? (string) $now['top'][0][0] : '';

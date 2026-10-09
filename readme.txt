@@ -4,7 +4,7 @@ Tags: contributor, resume, stats, analytics, rank tracker
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.5.1
+Stable tag: 1.5.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -196,6 +196,14 @@ Reads your public GitHub profile and your most-starred public repositories.
 
 == Changelog ==
 
+= 1.5.2 =
+Fixes sorting in the Stats tables: clicking a column header did nothing when the screen was opened from its tab or with Reset view. Also, the Tag pages table gets a Change column.
+
+* Improved: The Tag pages table in Keywords has a Change column, like the Searches one. Tag pages are read once a week, so when the period you chose holds a single reading, the change is counted from the reading before it.
+* Fix: Sorting a Stats table by a column did nothing when the screen was opened from its tab or with Reset view. It only worked for a day or so after choosing a period or switching between plugins and themes. The same happened in the tables of search and tag positions.
+* Fix: Opening the Stats screen from an old link, such as a restored browser tab, could mark one column as sorted while the rows followed another order. An old link now opens the screen at its plain address, with the period and sorting remembered in your browser.
+* Fix: The notice shown after saving keywords no longer comes back when you sort the table.
+
 = 1.5.1 =
 Position alerts in the emails and the positions CSV now cover only the keywords attached to each plugin or theme. Also, the stats selector opens the plugin or theme you choose without the Go button.
 
@@ -219,8 +227,8 @@ For older changelog entries, please check the [changelog.txt](https://plugins.sv
 
 == Upgrade Notice ==
 
-= 1.5.1 =
-Position alerts in the emails and the positions CSV now cover only the keywords attached to each plugin or theme. Also, the stats selector opens the plugin or theme you choose without the Go button.
+= 1.5.2 =
+Fixes sorting in the Stats tables: clicking a column header did nothing when the screen was opened from its tab or with Reset view. Also, the Tag pages table gets a Change column.
 
 == Support ==
 

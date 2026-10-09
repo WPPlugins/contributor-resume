@@ -3,6 +3,12 @@ Contributor Résumé and Insights — Full changelog
 For each release, see the entries below. The latest version is always at the top.
 The current release notes also live in readme.txt under "== Changelog ==".
 
+= 1.5.2 =
+* Improved: The Tag pages table in Keywords has a Change column, like the Searches one. Tag pages are read once a week, so when the period you chose holds a single reading, the change is counted from the reading before it.
+* Fix: Sorting a Stats table by a column did nothing when the screen was opened from its tab or with Reset view. It only worked for a day or so after choosing a period or switching between plugins and themes. The same happened in the tables of search and tag positions.
+* Fix: Opening the Stats screen from an old link, such as a restored browser tab, could mark one column as sorted while the rows followed another order. An old link now opens the screen at its plain address, with the period and sorting remembered in your browser.
+* Fix: The notice shown after saving keywords no longer comes back when you sort the table.
+
 = 1.5.1 =
 * Improved: On the stats page of a plugin or theme, the selector opens the one you choose right away, without the Go button. With the keyboard, choose with the arrow keys and press Enter. The button is still there when JavaScript is off.
 * Fix: Position alerts in the emails and the positions CSV now cover only the keywords attached to each plugin or theme, like the Keywords screen. They also included any other plugin of yours listed in the first 100 results of a search you track for a different one. The `cresume_stats_events` action follows the same rule.
