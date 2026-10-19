@@ -3,7 +3,7 @@
  * Plugin Name:       Contributor Résumé and Insights
  * Plugin URI:        https://servicios.ayudawp.com
  * Description:       Your WordPress.org contributor résumé in one always-current block, plus plugin analytics and keyword rank tracking for your plugins and themes.
- * Version:           1.5.2
+ * Version:           1.5.3
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Fernando Tellado
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Plugin constants.
-define( 'CRESUME_VERSION', '1.5.2' );
+define( 'CRESUME_VERSION', '1.5.3' );
 
 // Bump to invalidate every cache entry at once (envelope or data shape changes).
 // 2: 1.1.0 — new sections (community/events/favorites), fixed translations
@@ -92,6 +92,7 @@ require_once CRESUME_DIR . 'includes/sources/parsers/class-cresume-parser-activi
 // Stats module (off by default, per site).
 require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-schema.php';
 require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-store.php';
+require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-lock.php';
 require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-fetcher.php';
 require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-keywords.php';
 require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-events.php';

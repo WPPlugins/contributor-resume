@@ -127,6 +127,13 @@ class Cresume_Stats_Mail {
 	const ERROR_MAX = 300;
 
 	/**
+	 * Token of the lock this request holds (Cresume_Stats_Lock).
+	 *
+	 * @var string|false
+	 */
+	private static $lock_token = false;
+
+	/**
 	 * Register hooks.
 	 */
 	public static function init() {
@@ -470,31 +477,22 @@ class Cresume_Stats_Mail {
 	}
 
 	/**
-	 * Take the lock (add_option() is atomic), or take over a stale one.
+	 * Take the lock, or take over one whose worker died (Cresume_Stats_Lock).
 	 *
 	 * @return bool
 	 */
 	private static function lock() {
-		$now = time();
+		self::$lock_token = Cresume_Stats_Lock::acquire( self::LOCK_OPTION, self::LOCK_TTL );
 
-		if ( add_option( self::LOCK_OPTION, $now + self::LOCK_TTL, '', false ) ) {
-			return true;
-		}
-
-		if ( (int) get_option( self::LOCK_OPTION, 0 ) > $now ) {
-			return false;
-		}
-
-		update_option( self::LOCK_OPTION, $now + self::LOCK_TTL, false );
-
-		return true;
+		return false !== self::$lock_token;
 	}
 
 	/**
-	 * Release the lock.
+	 * Release the lock, if it is still this worker's.
 	 */
 	private static function unlock() {
-		delete_option( self::LOCK_OPTION );
+		Cresume_Stats_Lock::release( self::LOCK_OPTION, self::$lock_token );
+		self::$lock_token = false;
 	}
 
 	/**

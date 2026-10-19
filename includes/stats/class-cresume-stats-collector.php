@@ -30,8 +30,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * Phases, each a list of units rebuilt from the database when it starts:
  * catalog (one per type) → items (downloads, versions, packs, locales in
- * progress, reviews) → rankings (searches daily, tags weekly) → close (the
- * events of the day, then the housekeeping).
+ * progress, reviews, open support threads) → rankings (searches daily, tags
+ * weekly) → close (a second read of the support forums that came back empty,
+ * the events of the day, then the housekeeping).
  * A failing unit goes back to the end of its phase, up to three attempts, and
  * is then recorded as failed for the day; the collection goes on without it.
  */
@@ -61,6 +62,22 @@ class Cresume_Stats_Collector {
 	 * @var int
 	 */
 	const LOCK_TTL = 120;
+
+	/**
+	 * Longest drain() waits in a row without taking the lock: longer than the
+	 * lock of a worker that died lasts (LOCK_TTL).
+	 *
+	 * @var int
+	 */
+	const DRAIN_WAIT = 180;
+
+	/**
+	 * Turns of drain() in a row that took the lock and moved nothing (the run
+	 * is not being saved) before it gives up.
+	 *
+	 * @var int
+	 */
+	const DRAIN_STALLS = 3;
 
 	/**
 	 * Attempts per unit before it is recorded as failed.
@@ -116,6 +133,13 @@ class Cresume_Stats_Collector {
 	 * @var Cresume_Stats_Fetcher|null
 	 */
 	private static $fetcher = null;
+
+	/**
+	 * Token of the lock this request holds (Cresume_Stats_Lock).
+	 *
+	 * @var string|false
+	 */
+	private static $lock_token = false;
 
 	/**
 	 * Tracked items by type and slug, memoized for the rankings of one request.
@@ -268,7 +292,10 @@ class Cresume_Stats_Collector {
 			Cresume_Stats_Peek::work( self::TICK_BUDGET );
 		}
 
-		if ( self::is_running() || Cresume_Stats_Peek::is_running() ) {
+		// With tables an upgrade could not finish, work() does nothing: no
+		// chained steps every 30 seconds then. The hourly heartbeat tries the
+		// upgrade again (Cresume_Stats_Schema::maybe_upgrade()).
+		if ( ( self::is_running() && Cresume_Stats_Schema::is_current() ) || Cresume_Stats_Peek::is_running() ) {
 			self::schedule_tick( self::TICK_INTERVAL );
 		}
 	}
@@ -397,20 +424,21 @@ class Cresume_Stats_Collector {
 	 */
 	private static function new_run( $day ) {
 		return array(
-			'day'          => $day,
-			'started'      => time(),
-			'finished'     => 0,
-			'phase'        => 'catalog',
-			'queue'        => array(
+			'day'             => $day,
+			'started'         => time(),
+			'finished'        => 0,
+			'phase'           => 'catalog',
+			'queue'           => array(
 				'catalog:' . Cresume_Stats_Store::TYPE_PLUGIN,
 				'catalog:' . Cresume_Stats_Store::TYPE_THEME,
 			),
-			'phase_total'  => 2,
-			'attempts'     => array(),
-			'done'         => 0,
-			'failed'       => array(),
-			'failed_count' => 0,
-			'totals'       => array(),
+			'phase_total'     => 2,
+			'attempts'        => array(),
+			'done'            => 0,
+			'failed'          => array(),
+			'failed_count'    => 0,
+			'totals'          => array(),
+			'support_recheck' => array(),
 		);
 	}
 
@@ -418,13 +446,27 @@ class Cresume_Stats_Collector {
 	 * Advance the current run for up to $budget seconds (one worker at a time).
 	 *
 	 * @param int $budget Seconds.
+	 * @return bool Whether this worker took the lock.
 	 */
 	public static function work( $budget ) {
 		if ( ! Cresume_Stats::enabled() || ! self::lock() ) {
-			return;
+			return false;
 		}
 
 		Cresume_Stats_Schema::maybe_upgrade();
+
+		// Tables an upgrade could not finish would lose every write: wait for
+		// the next try (Cresume_Stats_Schema::install()).
+		if ( ! Cresume_Stats_Schema::is_current() ) {
+			self::unlock();
+
+			return true;
+		}
+
+		// The run as the last holder of the lock saved it, not the copy this
+		// request read before: drain() waits for other workers since 1.5.3, and
+		// going on from its own copy would repeat their units.
+		wp_cache_delete( self::RUN_OPTION, 'options' );
 
 		self::$own = array();
 		$deadline  = microtime( true ) + $budget;
@@ -436,6 +478,8 @@ class Cresume_Stats_Collector {
 		}
 
 		self::unlock();
+
+		return true;
 	}
 
 	/**
@@ -445,18 +489,45 @@ class Cresume_Stats_Collector {
 	 * @return array|null Final run.
 	 */
 	public static function drain( $progress = null ) {
+		$waited  = 0;
+		$stalled = 0;
+
 		while ( self::is_running() ) {
-			self::work( 30 );
+			$before = self::get_run();
+
+			if ( ! self::work( 30 ) ) {
+				// Another worker holds the lock (cron or an open Stats screen), one
+				// that died left it, the module was turned off, or the database
+				// refuses the lock row. Wait between tries, and not for ever: until
+				// 1.5.3 a lock that could not be taken and was not held spun here
+				// without a pause.
+				if ( ! Cresume_Stats::enabled() || $waited >= self::DRAIN_WAIT ) {
+					break;
+				}
+
+				sleep( 2 );
+				$waited += 2;
+				continue;
+			}
+
+			$waited = 0;
+			$run    = self::get_run();
+
+			// It worked and nothing moved: the run is not being saved.
+			$stalled = $run === $before ? $stalled + 1 : 0;
 
 			if ( is_callable( $progress ) ) {
-				call_user_func( $progress, self::get_run() );
+				call_user_func( $progress, $run );
 			}
 
-			if ( self::is_running() && self::is_locked_by_other() ) {
-				// Another worker holds the lock (cron or an open Stats screen).
-				sleep( 2 );
+			if ( $stalled >= self::DRAIN_STALLS ) {
+				break;
 			}
 		}
+
+		// The run as it is now, not this request's copy: while drain() waited,
+		// another worker may have moved it on or finished it.
+		wp_cache_delete( self::RUN_OPTION, 'options' );
 
 		return self::get_run();
 	}
@@ -522,6 +593,20 @@ class Cresume_Stats_Collector {
 			case 'rankings':
 				$run['phase'] = 'close';
 				$run['queue'] = array( 'events', 'close' );
+
+				// Support forums whose list of unresolved topics came back empty in
+				// the items phase are read again now, minutes later, before the
+				// events: an empty list settles every open thread as resolved, and
+				// WordPress.org failing for a moment would look the same.
+				if ( ! empty( $run['support_recheck'] ) ) {
+					$rechecks = array();
+
+					foreach ( array_unique( array_map( 'absint', (array) $run['support_recheck'] ) ) as $id ) {
+						$rechecks[] = 'recheck:' . $id;
+					}
+
+					$run['queue'] = array_merge( $rechecks, $run['queue'] );
+				}
 				break;
 
 			default:
@@ -568,6 +653,10 @@ class Cresume_Stats_Collector {
 
 			if ( self::reviews_due( $item, $day ) ) {
 				$units[] = 'reviews:' . $id;
+			}
+
+			if ( self::support_due( $item, $day ) ) {
+				$units[] = 'support:' . $id;
 			}
 		}
 
@@ -666,6 +755,38 @@ class Cresume_Stats_Collector {
 	}
 
 	/**
+	 * Whether the open support threads of an item must be checked against its
+	 * forum today: a plugin whose reading of the day has open threads. The
+	 * catalog figure can be up to a day old (Fernando, 19 Oct 2026: confirm it
+	 * only when the API says some are open).
+	 *
+	 * @param object $item Item row.
+	 * @param string $day  UTC day (Y-m-d).
+	 * @return bool
+	 */
+	private static function support_due( $item, $day ) {
+		if ( Cresume_Stats_Store::TYPE_PLUGIN !== (int) $item->type ) {
+			return false;
+		}
+
+		return self::open_threads( Cresume_Stats_Store::daily_row( (int) $item->id, $day ) ) > 0;
+	}
+
+	/**
+	 * Open threads of a daily row, 0 without support figures.
+	 *
+	 * @param object|null $row Daily row.
+	 * @return int
+	 */
+	private static function open_threads( $row ) {
+		if ( ! $row || null === $row->support_threads || null === $row->support_resolved ) {
+			return 0;
+		}
+
+		return max( 0, (int) $row->support_threads - (int) $row->support_resolved );
+	}
+
+	/**
 	 * Execute one unit.
 	 *
 	 * @param string $unit Unit key («kind:id»).
@@ -713,9 +834,102 @@ class Cresume_Stats_Collector {
 				return self::unit_partial( $item, $run['day'] );
 			case 'reviews':
 				return self::unit_reviews( $item, $run['day'] );
+			case 'support':
+				return self::unit_support( $item, $run['day'], $run );
+			case 'recheck':
+				return self::unit_support( $item, $run['day'], $run, true );
 		}
 
 		return true;
+	}
+
+	/**
+	 * Check the open threads of the day against the unresolved feed of the
+	 * forum, and lower them when the feed is complete and shows fewer. The total
+	 * stays the catalog's, and the day is marked as settled by the forum (the
+	 * support events compare like with like, Cresume_Stats_Events). If the feed
+	 * cannot be read, or the forum moved, the catalog figure stays. An empty
+	 * feed is only believed the second time (`recheck:` units, close phase).
+	 *
+	 * @param object $item    Item row.
+	 * @param string $day     UTC day (Y-m-d).
+	 * @param array  $run     Run state (the second reads are listed in it).
+	 * @param bool   $recheck Whether this is the second read of an empty feed.
+	 * @return true|WP_Error
+	 */
+	private static function unit_support( $item, $day, array &$run, $recheck = false ) {
+		$row  = Cresume_Stats_Store::daily_row( (int) $item->id, $day );
+		$open = Cresume_Stats_Store::TYPE_PLUGIN === (int) $item->type ? self::open_threads( $row ) : 0;
+
+		if ( ! $open ) {
+			return true;
+		}
+
+		$times = self::fetcher()->unresolved( $item->slug );
+
+		if ( is_wp_error( $times ) ) {
+			// A forum served from another address is not a failure of the day.
+			return 'cresume_moved' === $times->get_error_code() ? true : $times;
+		}
+
+		if ( ! $times && ! $recheck ) {
+			$run['support_recheck'][] = (int) $item->id;
+
+			return true;
+		}
+
+		$confirmed = self::confirmed_open( $open, $times, $day );
+
+		if ( null !== $confirmed ) {
+			Cresume_Stats_Store::set_support_checked( (int) $item->id, $day, (int) $row->support_threads - $confirmed );
+		}
+
+		return true;
+	}
+
+	/**
+	 * Open threads confirmed by the unresolved feed, or null when the feed does
+	 * not settle it.
+	 *
+	 * The API counts the topics of the last two months from 00:00 UTC, as the
+	 * job of WordPress.org does (`date( 'Y-m-d 00:00:00', strtotime( '-2 months' ) )`).
+	 * The feed has no window and stops at UNRESOLVED_FEED_ITEMS, newest first:
+	 * it is complete for the window when it has fewer topics, or when its
+	 * oldest one is older than the window. Never above the API: a topic newer
+	 * than the cached figure is not in its total either.
+	 *
+	 * @param int    $api_open Open threads in the catalog reading.
+	 * @param int[]  $times    Creation times of the unresolved topics, newest first.
+	 * @param string $day      UTC day of the collection (Y-m-d).
+	 * @return int|null
+	 */
+	public static function confirmed_open( $api_open, array $times, $day ) {
+		$api_open = (int) $api_open;
+		$count    = count( $times );
+
+		// More topics than the feed is known to give: the measure no longer holds.
+		if ( $api_open <= 0 || $count > Cresume_Stats_Fetcher::UNRESOLVED_FEED_ITEMS ) {
+			return null;
+		}
+
+		$start   = strtotime( '-2 months', strtotime( $day . ' 00:00:00 UTC' ) );
+		$inside  = 0;
+		$outside = false;
+
+		foreach ( $times as $time ) {
+			if ( (int) $time >= $start ) {
+				++$inside;
+			} else {
+				$outside = true;
+			}
+		}
+
+		// A full feed with every topic inside the window may leave out older ones that count.
+		if ( $count === Cresume_Stats_Fetcher::UNRESOLVED_FEED_ITEMS && ! $outside ) {
+			return null;
+		}
+
+		return min( $api_open, $inside );
 	}
 
 	/**
@@ -1189,39 +1403,21 @@ class Cresume_Stats_Collector {
 	}
 
 	/**
-	 * Take the lock (add_option() is atomic), or take over a stale one.
+	 * Take the lock, or take over one whose worker died (Cresume_Stats_Lock).
 	 *
 	 * @return bool
 	 */
 	private static function lock() {
-		$now = time();
+		self::$lock_token = Cresume_Stats_Lock::acquire( self::LOCK_OPTION, self::LOCK_TTL );
 
-		if ( add_option( self::LOCK_OPTION, $now + self::LOCK_TTL, '', false ) ) {
-			return true;
-		}
-
-		if ( (int) get_option( self::LOCK_OPTION, 0 ) > $now ) {
-			return false;
-		}
-
-		update_option( self::LOCK_OPTION, $now + self::LOCK_TTL, false );
-
-		return true;
+		return false !== self::$lock_token;
 	}
 
 	/**
-	 * Whether another worker holds a live lock.
-	 *
-	 * @return bool
-	 */
-	private static function is_locked_by_other() {
-		return (int) get_option( self::LOCK_OPTION, 0 ) > time();
-	}
-
-	/**
-	 * Release the lock.
+	 * Release the lock, if it is still this worker's.
 	 */
 	private static function unlock() {
-		delete_option( self::LOCK_OPTION );
+		Cresume_Stats_Lock::release( self::LOCK_OPTION, self::$lock_token );
+		self::$lock_token = false;
 	}
 }

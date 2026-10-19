@@ -64,6 +64,15 @@ class Cresume_Stats_Fetcher extends Cresume_API_Client {
 	const MAX_REVIEWS = 10;
 
 	/**
+	 * Most topics the unresolved feed of a forum returns. It does not page:
+	 * measured on contact-form-7 on 19 Oct 2026, `?paged=2` gives the same 30
+	 * and `page/2/` none.
+	 *
+	 * @var int
+	 */
+	const UNRESOLVED_FEED_ITEMS = 30;
+
+	/**
 	 * Request arguments: shorter timeout than the résumé sources (the collector
 	 * works in time-boxed ticks) and a ceiling on the response size.
 	 *
@@ -556,6 +565,116 @@ class Cresume_Stats_Fetcher extends Cresume_API_Client {
 		}
 
 		return $reviews;
+	}
+
+	/**
+	 * Creation times of the unresolved topics of a plugin, newest first.
+	 *
+	 * The plugins API serves its support figures from a cache that lives up to
+	 * a day (plugin_information, 24 hours), while this feed is built on every
+	 * request and asks for the same topics as the API's count of unresolved
+	 * ones, without its two-month window. Verified on 19 Oct 2026, see
+	 * recursos/diseno-hilos-abiertos-feed-2026-10-19.md. Only times come back:
+	 * the titles, written by anyone, are never kept.
+	 *
+	 * Redirects are not followed (wp-includes/class-wp-http.php:359-360 in
+	 * 7.1.3): a forum served from another address, such as a plugin renamed
+	 * or merged, is not the one asked for, and comes back as `cresume_moved`.
+	 *
+	 * @param string $slug Plugin slug from the author query.
+	 * @return int[]|WP_Error UTC timestamps.
+	 */
+	public function unresolved( $slug ) {
+		$url  = self::unresolved_url( $slug );
+		$body = $this->get_html( $url, array( 'redirection' => 0 ) );
+
+		if ( is_wp_error( $body ) ) {
+			$status = self::status_of( $body );
+
+			if ( $status >= 300 && $status < 400 ) {
+				return new WP_Error( 'cresume_moved', __( 'The support forum of this plugin is served from another address.', 'contributor-resume' ), array( 'status' => $status ) );
+			}
+
+			return $body;
+		}
+
+		$times = self::parse_unresolved( $body, $url );
+
+		return null === $times ? self::bad_payload() : $times;
+	}
+
+	/**
+	 * Address of the unresolved feed of a plugin.
+	 *
+	 * @param string $slug Plugin slug.
+	 * @return string
+	 */
+	public static function unresolved_url( $slug ) {
+		return self::SUPPORT_URL . 'plugin/' . rawurlencode( $slug ) . '/unresolved/feed/';
+	}
+
+	/**
+	 * Read the unresolved feed. Null when it is not the feed asked for or when
+	 * one of its topics cannot be read: a topic skipped would be counted as
+	 * resolved.
+	 *
+	 * @param string $body Response body.
+	 * @param string $url  Address asked for.
+	 * @return int[]|null UTC timestamps, in feed order.
+	 */
+	public static function parse_unresolved( $body, $url ) {
+		$previous = libxml_use_internal_errors( true );
+		$doc      = new DOMDocument();
+		// No LIBXML_NOENT: entities are never expanded, and LIBXML_NONET forbids network access.
+		$loaded = is_string( $body ) && '' !== trim( $body ) && $doc->loadXML( $body, LIBXML_NONET );
+		libxml_clear_errors();
+		libxml_use_internal_errors( $previous );
+
+		if ( ! $loaded ) {
+			return null;
+		}
+
+		$channels = $doc->getElementsByTagName( 'channel' );
+
+		// The feed of this view only: the general feed of the forum would pass
+		// as a list of unresolved topics otherwise.
+		if ( 1 !== $channels->length || self::own_text( $channels->item( 0 ), 'link' ) !== $url ) {
+			return null;
+		}
+
+		$times = array();
+
+		foreach ( $doc->getElementsByTagName( 'item' ) as $node ) {
+			$link = self::own_text( $node, 'link' );
+			$time = strtotime( self::own_text( $node, 'pubDate' ) );
+
+			if ( 0 !== strpos( $link, self::SUPPORT_URL . 'topic/' ) || ! $time ) {
+				return null;
+			}
+
+			$times[] = $time;
+		}
+
+		return $times;
+	}
+
+	/**
+	 * Text of a direct child element, or ''. Unlike child_text() it does not
+	 * look into grandchildren, so a channel without a link of its own does not
+	 * borrow the link of its first item.
+	 *
+	 * @param DOMNode $node Parent node.
+	 * @param string  $name Element name.
+	 * @return string
+	 */
+	private static function own_text( $node, $name ) {
+		foreach ( $node->childNodes as $child ) {
+			if ( XML_ELEMENT_NODE === $child->nodeType && $name === $child->nodeName ) {
+				return trim( $child->textContent );
+			}
+		}
+
+		return '';
 	}
 
 	/**

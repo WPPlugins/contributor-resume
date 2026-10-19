@@ -28,10 +28,16 @@ class Cresume_Stats_Schema {
 	 * runs dbDelta() again, plus any migration dbDelta cannot do.
 	 *
 	 * 2: `rankings.neighbors` and the `events` table (1.5.0).
+	 * 3: `daily.support_api_resolved`, the resolved threads as WordPress.org
+	 *    gave them before the forum check, and `daily.support_checked`, 1 when
+	 *    the forum settled the figure of the day (1.5.3). Rows from before stay
+	 *    NULL: their `support_resolved` is the figure of WordPress.org. They go
+	 *    last, where dbDelta() adds them to an existing table, so an upgraded
+	 *    table and a new one are the same.
 	 *
 	 * @var int
 	 */
-	const DB_VERSION = 2;
+	const DB_VERSION = 3;
 
 	/**
 	 * Option holding the installed schema version (per site).
@@ -57,12 +63,25 @@ class Cresume_Stats_Schema {
 	}
 
 	/**
-	 * Create or upgrade the tables when the stored version is behind.
+	 * Create or upgrade the tables when the stored version is behind. After an
+	 * upgrade that failed (install()), automatic calls wait an hour before the
+	 * next try instead of running dbDelta() on every admin request; $force is
+	 * for the user's own actions (enabling the module, a new author).
+	 *
+	 * @param bool $force Try even within the hour after a failure.
 	 */
-	public static function maybe_upgrade() {
-		if ( ! self::is_current() ) {
-			self::install();
+	public static function maybe_upgrade( $force = false ) {
+		if ( self::is_current() ) {
+			return;
 		}
+
+		$state = Cresume_Stats::state();
+
+		if ( ! $force && (int) $state['schema_failed'] > time() - HOUR_IN_SECONDS ) {
+			return;
+		}
+
+		self::install();
 	}
 
 	/**
@@ -71,6 +90,13 @@ class Cresume_Stats_Schema {
 	 * `type` and `kind` are TINYINT so the unique keys on a utf8mb4 varchar(191)
 	 * still fit the 767-byte index limit of older InnoDB row formats. The unique
 	 * key of `events` (a date, two short varchars and two ids) takes 259 bytes.
+	 *
+	 * dbDelta() does not say whether an ALTER failed (no ALTER privilege, a
+	 * lock timeout), so the version is only marked once every column is there;
+	 * until then the module waits (Cresume_Stats_Collector::work()) and the
+	 * failure is kept in the state for maybe_upgrade().
+	 *
+	 * @return bool Whether the tables are at the current version.
 	 */
 	public static function install() {
 		global $wpdb;
@@ -79,9 +105,8 @@ class Cresume_Stats_Schema {
 
 		$collate = $wpdb->get_charset_collate();
 
-		dbDelta(
-			array(
-				"CREATE TABLE {$wpdb->prefix}cresume_stats_items (
+		$definitions = array(
+			"CREATE TABLE {$wpdb->prefix}cresume_stats_items (
 id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 type tinyint(3) unsigned NOT NULL DEFAULT 1,
 slug varchar(191) NOT NULL DEFAULT '',
@@ -98,7 +123,7 @@ PRIMARY KEY  (id),
 UNIQUE KEY type_slug (type,slug),
 KEY role (role)
 ) {$collate};",
-				"CREATE TABLE {$wpdb->prefix}cresume_stats_daily (
+			"CREATE TABLE {$wpdb->prefix}cresume_stats_daily (
 item_id bigint(20) unsigned NOT NULL,
 day date NOT NULL,
 downloads int(10) unsigned DEFAULT NULL,
@@ -115,10 +140,12 @@ last_updated datetime DEFAULT NULL,
 versions text,
 lang_packs smallint(5) unsigned DEFAULT NULL,
 lang_partial smallint(5) unsigned DEFAULT NULL,
+support_api_resolved int(10) unsigned DEFAULT NULL,
+support_checked tinyint(3) unsigned DEFAULT NULL,
 PRIMARY KEY  (item_id,day),
 KEY day (day)
 ) {$collate};",
-				"CREATE TABLE {$wpdb->prefix}cresume_stats_keywords (
+			"CREATE TABLE {$wpdb->prefix}cresume_stats_keywords (
 id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 type tinyint(3) unsigned NOT NULL DEFAULT 1,
 kind tinyint(3) unsigned NOT NULL DEFAULT 1,
@@ -128,14 +155,14 @@ created datetime DEFAULT NULL,
 PRIMARY KEY  (id),
 UNIQUE KEY type_kind_term (type,kind,term)
 ) {$collate};",
-				"CREATE TABLE {$wpdb->prefix}cresume_stats_keyword_items (
+			"CREATE TABLE {$wpdb->prefix}cresume_stats_keyword_items (
 keyword_id bigint(20) unsigned NOT NULL,
 item_id bigint(20) unsigned NOT NULL,
 created datetime DEFAULT NULL,
 PRIMARY KEY  (keyword_id,item_id),
 KEY item_id (item_id)
 ) {$collate};",
-				"CREATE TABLE {$wpdb->prefix}cresume_stats_rankings (
+			"CREATE TABLE {$wpdb->prefix}cresume_stats_rankings (
 keyword_id bigint(20) unsigned NOT NULL,
 day date NOT NULL,
 results int(10) unsigned DEFAULT NULL,
@@ -145,7 +172,7 @@ neighbors text,
 PRIMARY KEY  (keyword_id,day),
 KEY day (day)
 ) {$collate};",
-				"CREATE TABLE {$wpdb->prefix}cresume_stats_events (
+			"CREATE TABLE {$wpdb->prefix}cresume_stats_events (
 id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 day date NOT NULL,
 topic varchar(20) NOT NULL DEFAULT '',
@@ -157,10 +184,64 @@ PRIMARY KEY  (id),
 UNIQUE KEY event (day,topic,code,item_id,keyword_id),
 KEY topic_item (topic,item_id,day)
 ) {$collate};",
-			)
 		);
 
+		dbDelta( $definitions );
+
+		if ( self::missing( $definitions ) ) {
+			Cresume_Stats::update_state( array( 'schema_failed' => time() ) );
+
+			return false;
+		}
+
 		update_option( self::VERSION_OPTION, self::DB_VERSION, false );
+
+		$state = Cresume_Stats::state();
+
+		if ( $state['schema_failed'] ) {
+			Cresume_Stats::update_state( array( 'schema_failed' => 0 ) );
+		}
+
+		return true;
+	}
+
+	/**
+	 * Columns of the definitions that the tables of this site lack, as
+	 * «table.column». A table that does not exist lacks all of them.
+	 *
+	 * @param string[] $definitions CREATE TABLE statements of install().
+	 * @return string[]
+	 */
+	private static function missing( array $definitions ) {
+		global $wpdb;
+
+		$have = array();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Checks the result of dbDelta() right after it ran; nothing to cache.
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT TABLE_NAME AS t, COLUMN_NAME AS c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME LIKE %s', $wpdb->esc_like( $wpdb->prefix . 'cresume_stats_' ) . '%' ) );
+
+		foreach ( (array) $rows as $row ) {
+			$have[ strtolower( $row->t ) ][] = strtolower( $row->c );
+		}
+
+		$missing = array();
+
+		foreach ( $definitions as $sql ) {
+			if ( ! preg_match( '/CREATE TABLE (\S+) \(/', $sql, $match ) ) {
+				continue;
+			}
+
+			$table = strtolower( $match[1] );
+
+			// Column lines start in lower case; keys (PRIMARY, UNIQUE, KEY) do not.
+			foreach ( explode( "\n", $sql ) as $line ) {
+				if ( preg_match( '/^([a-z_]+) /', $line, $column ) && ( ! isset( $have[ $table ] ) || ! in_array( $column[1], $have[ $table ], true ) ) ) {
+					$missing[] = $table . '.' . $column[1];
+				}
+			}
+		}
+
+		return $missing;
 	}
 
 	/**

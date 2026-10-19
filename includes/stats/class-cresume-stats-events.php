@@ -380,6 +380,20 @@ class Cresume_Stats_Events {
 	 */
 
 	/**
+	 * Open threads of a reading as WordPress.org gave them. Rows from before
+	 * 1.5.3 have no `support_api_resolved`, and their `support_resolved` is
+	 * that figure.
+	 *
+	 * @param object $row Daily row with support figures.
+	 * @return int
+	 */
+	private static function api_open( $row ) {
+		$resolved = isset( $row->support_api_resolved ) ? $row->support_api_resolved : $row->support_resolved;
+
+		return (int) $row->support_threads - (int) $resolved;
+	}
+
+	/**
 	 * Installs, rating and open support threads: today's reading of every
 	 * tracked item against the last one before it. Both need data, and an item
 	 * without a reading today (its catalog failed) has nothing to compare.
@@ -442,10 +456,19 @@ class Cresume_Stats_Events {
 				}
 			}
 
-			// Threads still open: only a rise is news.
+			// Threads still open: only a rise is news. The open threads of a day may
+			// be settled by the forum (Cresume_Stats_Collector::unit_support()),
+			// while the figure of WordPress.org can be a day behind. When the last
+			// reading was the forum's and today's is not (the feed failed or did
+			// not settle it), the rise of WordPress.org's own figure is what counts:
+			// comparing the two sources would read its delay as new threads.
 			if ( null !== $now->support_threads && null !== $was->support_threads ) {
 				$from = (int) $was->support_threads - (int) $was->support_resolved;
 				$to   = (int) $now->support_threads - (int) $now->support_resolved;
+
+				if ( ! empty( $was->support_checked ) && empty( $now->support_checked ) ) {
+					$to = min( $to, $from + self::api_open( $now ) - self::api_open( $was ) );
+				}
 
 				if ( $to > $from ) {
 					self::add( $events, $day, 'support', 'up', $id, 0, array(

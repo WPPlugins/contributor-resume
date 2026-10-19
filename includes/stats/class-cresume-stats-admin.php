@@ -18,8 +18,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Cresume_Stats_Mail_Admin and reads nothing from the request but its notice.
  *
  * The view of the Stats tab (period, type, item, keywords filters, sorting)
- * travels in links and GET forms that carry a `cresume_stats_view` nonce. A
- * link without it, or older than the nonce life, opens the default view:
+ * travels in links and GET forms that carry a `cresume_stats_view` nonce,
+ * which lives as long as a login can (view_nonce_life()). A link without it,
+ * or older than that, opens the default view:
  * nothing is read from the request before that nonce is verified. The sort
  * links of the tables are core's, so Cresume_Stats_Table gives them that nonce
  * (print_column_headers()), and an address whose view was not read is
@@ -51,6 +52,15 @@ class Cresume_Stats_Admin {
 	 */
 	const NOTICE_NONCE = 'cresume_stats_notice';
 	const VIEW_NONCE   = 'cresume_stats_view';
+
+	/**
+	 * Life of the view nonce: the longest login core gives, with «Remember
+	 * me» (wp-includes/pluggable.php:1082 in 7.1.3). Like every nonce, one is
+	 * valid for between half of it and all of it, here 7 to 14 days.
+	 *
+	 * @var int
+	 */
+	const VIEW_NONCE_LIFE = 14 * DAY_IN_SECONDS;
 
 	/**
 	 * Cookie that remembers the period, type and sorting chosen in this
@@ -96,6 +106,25 @@ class Cresume_Stats_Admin {
 		add_action( 'admin_post_cresume_stats_peek', array( $this, 'handle_peek' ) );
 		add_action( 'wp_ajax_cresume_stats_collect', array( $this, 'ajax_collect' ) );
 		add_action( 'wp_ajax_cresume_stats_status', array( $this, 'ajax_status' ) );
+		add_filter( 'nonce_life', array( $this, 'view_nonce_life' ), 10, 2 );
+	}
+
+	/**
+	 * Keep the view nonce valid while the login lasts. With the day core
+	 * gives every nonce, a Stats screen or a dashboard left open longer had
+	 * sort links whose first click opened the default view (pending since
+	 * 1.5.2). The nonce only guards which view a link opens and what this
+	 * browser remembers, and it is bound to the session: wp_create_nonce()
+	 * hashes the session token (wp-includes/pluggable.php:2545-2548 in 7.1.3),
+	 * so it ends with the login anyway. Core passes the action since 6.1
+	 * (:2454); a longer life set for every nonce is kept.
+	 *
+	 * @param int        $life   Seconds.
+	 * @param string|int $action Nonce action.
+	 * @return int
+	 */
+	public function view_nonce_life( $life, $action = -1 ) {
+		return self::VIEW_NONCE === $action ? max( (int) $life, self::VIEW_NONCE_LIFE ) : $life;
 	}
 
 	/**
@@ -1083,6 +1112,20 @@ class Cresume_Stats_Admin {
 				</div>
 			<?php endif; ?>
 
+			<?php if ( $state['schema_failed'] && ! Cresume_Stats_Schema::is_current() ) : ?>
+				<div class="notice notice-error inline cresume-stats-schema-failed">
+					<p>
+						<?php
+						printf(
+							/* translators: %s: date and time of the last try */
+							esc_html__( 'The stats tables could not be updated (last try: %s), so the daily collection is paused until they are. The database user of this site may not be allowed to change tables. The update is tried again every hour.', 'contributor-resume' ),
+							esc_html( wp_date( $format, (int) $state['schema_failed'] ) )
+						);
+						?>
+					</p>
+				</div>
+			<?php endif; ?>
+
 			<?php if ( '' !== $state['abandoned'] ) : ?>
 				<div class="notice notice-info inline">
 					<p>
@@ -1339,6 +1382,8 @@ class Cresume_Stats_Admin {
 			'packs'     => __( 'Language packs', 'contributor-resume' ),
 			'partial'   => __( 'Translations in progress', 'contributor-resume' ),
 			'reviews'   => __( 'Reviews', 'contributor-resume' ),
+			'support'   => __( 'Open support threads', 'contributor-resume' ),
+			'recheck'   => __( 'Open support threads', 'contributor-resume' ),
 			'rank'      => __( 'Ranking', 'contributor-resume' ),
 			'close'     => __( 'Finishing', 'contributor-resume' ),
 		);

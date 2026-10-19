@@ -291,7 +291,34 @@ class Cresume_Stats_Store {
 	 */
 
 	/**
-	 * Write the reading of the day taken from the catalog.
+	 * The forum settled the open threads of a reading
+	 * (Cresume_Stats_Collector::unit_support()): their resolved threads, never
+	 * above the total, and the mark that the figure of the day is the forum's.
+	 *
+	 * @param int    $item_id  Item id.
+	 * @param string $day      UTC day (Y-m-d).
+	 * @param int    $resolved Resolved threads.
+	 */
+	public static function set_support_checked( $item_id, $day, $resolved ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table of this plugin; a write, nothing to cache.
+		$wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$wpdb->prefix}cresume_stats_daily SET support_resolved = %d, support_checked = 1 WHERE item_id = %d AND day = %s AND support_threads >= %d",
+				$resolved,
+				$item_id,
+				$day,
+				$resolved
+			)
+		);
+	}
+
+	/**
+	 * Write the reading of the day taken from the catalog. The resolved threads
+	 * go to `support_resolved`, which the forum check may lower afterwards, and
+	 * to `support_api_resolved`, which keeps the figure of WordPress.org; a new
+	 * reading of the day has not been checked with the forum yet.
 	 *
 	 * @param int    $item_id Item id.
 	 * @param string $day     UTC day (Y-m-d).
@@ -303,9 +330,9 @@ class Cresume_Stats_Store {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table of this plugin; a write, nothing to cache.
 		$wpdb->query(
 			$wpdb->prepare(
-				"INSERT INTO {$wpdb->prefix}cresume_stats_daily (item_id, day, installs, downloaded, rating, num_ratings, ratings, support_threads, support_resolved, version, tested, last_updated)
-				VALUES (%d, %s, %d, %d, %d, %d, %s, NULLIF(%d, -1), NULLIF(%d, -1), %s, NULLIF(%s, ''), NULLIF(%s, ''))
-				ON DUPLICATE KEY UPDATE installs = %d, downloaded = %d, rating = %d, num_ratings = %d, ratings = %s, support_threads = NULLIF(%d, -1), support_resolved = NULLIF(%d, -1), version = %s, tested = NULLIF(%s, ''), last_updated = NULLIF(%s, '')",
+				"INSERT INTO {$wpdb->prefix}cresume_stats_daily (item_id, day, installs, downloaded, rating, num_ratings, ratings, support_threads, support_resolved, support_api_resolved, version, tested, last_updated)
+				VALUES (%d, %s, %d, %d, %d, %d, %s, NULLIF(%d, -1), NULLIF(%d, -1), NULLIF(%d, -1), %s, NULLIF(%s, ''), NULLIF(%s, ''))
+				ON DUPLICATE KEY UPDATE installs = %d, downloaded = %d, rating = %d, num_ratings = %d, ratings = %s, support_threads = NULLIF(%d, -1), support_resolved = NULLIF(%d, -1), support_api_resolved = NULLIF(%d, -1), support_checked = NULL, version = %s, tested = NULLIF(%s, ''), last_updated = NULLIF(%s, '')",
 				$item_id,
 				$day,
 				$r['installs'],
@@ -314,6 +341,7 @@ class Cresume_Stats_Store {
 				$r['num_ratings'],
 				$r['ratings'],
 				$r['support_threads'],
+				$r['support_resolved'],
 				$r['support_resolved'],
 				$r['version'],
 				$r['tested'],
@@ -324,6 +352,7 @@ class Cresume_Stats_Store {
 				$r['num_ratings'],
 				$r['ratings'],
 				$r['support_threads'],
+				$r['support_resolved'],
 				$r['support_resolved'],
 				$r['version'],
 				$r['tested'],
@@ -489,7 +518,7 @@ class Cresume_Stats_Store {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table of this plugin; the collector needs the current row.
 		return $wpdb->get_row(
 			$wpdb->prepare(
-				"SELECT item_id, day, downloads, installs, downloaded, rating, num_ratings, ratings, support_threads, support_resolved, version, tested, last_updated, versions, lang_packs, lang_partial FROM {$wpdb->prefix}cresume_stats_daily WHERE item_id = %d AND day = %s",
+				"SELECT item_id, day, downloads, installs, downloaded, rating, num_ratings, ratings, support_threads, support_resolved, support_api_resolved, support_checked, version, tested, last_updated, versions, lang_packs, lang_partial FROM {$wpdb->prefix}cresume_stats_daily WHERE item_id = %d AND day = %s",
 				$item_id,
 				$day
 			)
@@ -1277,7 +1306,7 @@ class Cresume_Stats_Store {
 	 * every tracked item, in one query.
 	 *
 	 * @param string $day UTC day (Y-m-d): readings before it count.
-	 * @return object[] item_id, day, installs, rating, num_ratings, support_threads, support_resolved.
+	 * @return object[] item_id, day, installs, rating, num_ratings, support_threads, support_resolved, support_api_resolved, support_checked.
 	 */
 	public static function previous_readings( $day ) {
 		global $wpdb;
@@ -1285,7 +1314,7 @@ class Cresume_Stats_Store {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom tables of this plugin; the detector needs the current rows.
 		return (array) $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT d.item_id, d.day, d.installs, d.rating, d.num_ratings, d.support_threads, d.support_resolved FROM {$wpdb->prefix}cresume_stats_daily d
+				"SELECT d.item_id, d.day, d.installs, d.rating, d.num_ratings, d.support_threads, d.support_resolved, d.support_api_resolved, d.support_checked FROM {$wpdb->prefix}cresume_stats_daily d
 				INNER JOIN (
 					SELECT d2.item_id, MAX(d2.day) AS last_day FROM {$wpdb->prefix}cresume_stats_daily d2
 					INNER JOIN {$wpdb->prefix}cresume_stats_items i ON i.id = d2.item_id

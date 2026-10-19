@@ -61,6 +61,7 @@ class Cresume_Stats {
 			'daily_minute'  => 0,
 			'last_complete' => 0,
 			'abandoned'     => '',
+			'schema_failed' => 0,
 		);
 	}
 
@@ -141,7 +142,7 @@ class Cresume_Stats {
 			$authors[ $username ] = gmdate( 'Y-m-d' );
 		}
 
-		Cresume_Stats_Schema::maybe_upgrade();
+		Cresume_Stats_Schema::maybe_upgrade( true );
 		Cresume_Stats_Store::demote_all();
 		delete_option( Cresume_Stats_Collector::RUN_OPTION );
 
@@ -177,7 +178,7 @@ class Cresume_Stats {
 	 * @return string Result of starting the first collection.
 	 */
 	public static function enable() {
-		Cresume_Stats_Schema::maybe_upgrade();
+		Cresume_Stats_Schema::maybe_upgrade( true );
 
 		$state   = self::state();
 		$author  = strtolower( (string) Cresume_Settings::get( 'wporg_username', '' ) );

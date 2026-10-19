@@ -4,7 +4,7 @@ Tags: contributor, resume, stats, analytics, rank tracker
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.5.2
+Stable tag: 1.5.3
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -196,6 +196,14 @@ Reads your public GitHub profile and your most-starred public repositories.
 
 == Changelog ==
 
+= 1.5.3 =
+Open support threads in Stats are now checked against the forum, so a thread you resolved no longer shows as open for up to a day. Also makes the collection and email locks atomic, and keeps sort links working on a Stats screen left open for more than a day.
+
+* Improved: Open support threads now follow the forum instead of lagging up to a day behind it. WordPress.org serves these counts from a cache that can be a day old, so a thread you had just resolved still showed as open, in Stats and in the emails. When a plugin shows open threads, the daily collection now checks them against the list of unresolved topics in its forum, and lowers the count when that list is complete. An empty list is read again, minutes later, before it is believed, and a forum served from another address keeps the count of WordPress.org without counting as a failed step. The alert for more open threads compares each day with its own source, so a day checked against the forum followed by one that could not be checked neither raises a false alert nor inflates the rise. Two new columns in the daily stats table keep the figure of WordPress.org and whether the forum settled it, and they are added automatically.
+* Improved: Updating the stats tables now checks that every column is in place before marking the update as done. If the database refuses a change, the collection pauses, the Stats screen says so, and the update is tried again every hour, instead of going on with tables that would lose every reading. `wp cresume stats collect` tries it right away and says why it cannot collect.
+* Fix: The locks of the stats collection and of the emails are now atomic. A collection run from WP-CLI, or a background step that went on to a quick look at another author, could take the lock while another worker held it, so two workers could advance the same collection at the same time. Two workers arriving at the same moment could also both get it. Now `wp cresume stats collect` waits for the worker that holds the lock and goes on from where it left the collection, tries every two seconds instead of looping without a pause when the lock cannot be taken, and stops with a warning after three minutes without it.
+* Fix: Sort links and the other links of the Stats screen and of the dashboard widget now keep working for at least a week while you stay logged in. On a screen left open for more than a day, the first click opened the default view instead.
+
 = 1.5.2 =
 Fixes sorting in the Stats tables: clicking a column header did nothing when the screen was opened from its tab or with Reset view. Also, the Tag pages table gets a Change column.
 
@@ -227,8 +235,8 @@ For older changelog entries, please check the [changelog.txt](https://plugins.sv
 
 == Upgrade Notice ==
 
-= 1.5.2 =
-Fixes sorting in the Stats tables: clicking a column header did nothing when the screen was opened from its tab or with Reset view. Also, the Tag pages table gets a Change column.
+= 1.5.3 =
+Open support threads in Stats are now checked against the forum, so a thread you resolved no longer shows as open for up to a day. Also makes the collection and email locks atomic, and keeps sort links working on a Stats screen left open for more than a day.
 
 == Support ==
 

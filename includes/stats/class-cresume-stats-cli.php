@@ -68,6 +68,9 @@ class Cresume_Stats_CLI {
 			WP_CLI::error( 'Stats are off. Run: wp cresume stats enable' );
 		}
 
+		// Asked by hand: try a pending upgrade of the tables now, not within the hour.
+		Cresume_Stats_Schema::maybe_upgrade( true );
+
 		$result = Cresume_Stats_Collector::start( ! empty( $assoc_args['force'] ), true );
 		WP_CLI::log( 'Start: ' . $result );
 
@@ -89,6 +92,18 @@ class Cresume_Stats_CLI {
 				}
 			}
 		);
+
+		if ( $run && 'done' !== $run['phase'] && ! Cresume_Stats_Schema::is_current() ) {
+			WP_CLI::warning( sprintf( 'Collection %s paused: the stats tables could not be updated, so nothing is collected until they are. Check that the database user of this site can alter tables; the update is tried again every hour.', $run['day'] ) );
+			return;
+		}
+
+		// drain() gives up when it cannot take the lock for minutes, or when the
+		// run stops moving: the scheduled steps go on with it.
+		if ( $run && 'done' !== $run['phase'] ) {
+			WP_CLI::warning( sprintf( 'Collection %s not finished after %.1f s: phase %s, %d units, %d failed. Another worker holds the lock or the run is not being saved; the scheduled steps go on with it.', $run['day'], microtime( true ) - $started, $run['phase'], $run['done'], $run['failed_count'] ) );
+			return;
+		}
 
 		WP_CLI::success( sprintf( 'Collection %s in %.1f s: %d units, %d failed.', $run ? $run['day'] : '-', microtime( true ) - $started, $run ? $run['done'] : 0, $run ? $run['failed_count'] : 0 ) );
 	}
