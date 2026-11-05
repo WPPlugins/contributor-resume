@@ -808,11 +808,47 @@ class Cresume_Stats_Mail_Message {
 	}
 
 	/**
+	 * The line of one event for the Alerts view of the Stats screen: the words
+	 * of the emails, one event at a time. Unlike the emails, a change of
+	 * compatibility is told per plugin there, not grouped by WordPress version.
+	 *
+	 * The text and the data inside it are plain strings, not HTML: whoever
+	 * prints them escapes them. The URL, when there is one, is already one of
+	 * the classes the emails link to.
+	 *
+	 * @param array $event    Event (Cresume_Stats_Store::events_page()).
+	 * @param array $item     name, slug and type of its item.
+	 * @param array $keywords Labels of the keywords, by id (keyword_labels()).
+	 * @return array|null topic, dir, text, url and link; null when the event says nothing
+	 *                    (a code this version does not know).
+	 */
+	public static function event_line( array $event, array $item, array $keywords ) {
+		if ( 'compatibility' === $event['topic'] ) {
+			if ( 'behind' !== $event['code'] || ! isset( $event['data']['wp'] ) || ! is_scalar( $event['data']['wp'] ) ) {
+				return null;
+			}
+
+			return array(
+				'topic' => 'compatibility',
+				'rank'  => 0,
+				'tie'   => 0,
+				'dir'   => 'warn',
+				/* translators: 1: plugin name, 2: WordPress version */
+				'text'  => sprintf( __( '%1$s: not tested with WordPress %2$s', 'contributor-resume' ), $item['name'], self::plain( (string) $event['data']['wp'] ) ),
+				'url'   => '',
+				'link'  => '',
+			);
+		}
+
+		return self::line( $event, $item, $keywords );
+	}
+
+	/**
 	 * Labels of the keywords that are followed, by id.
 	 *
 	 * @return array id => label.
 	 */
-	private static function keyword_labels() {
+	public static function keyword_labels() {
 		$labels = array();
 
 		foreach ( array( Cresume_Stats_Store::KIND_SEARCH, Cresume_Stats_Store::KIND_TAG ) as $kind ) {

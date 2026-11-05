@@ -327,13 +327,43 @@
 	}
 
 	/**
-	 * Selector of another plugin or theme: choosing one opens it, so its «Go»
-	 * button is only for when scripts are off (core hides it, .hide-if-js).
-	 * Arrow keys change a closed <select> in some browsers: a choice made with
-	 * the keyboard waits for Enter, or every key press would leave the page.
+	 * Controls that act on their own: another plugin or theme on its page, the
+	 * plugin or theme of the Keywords and Alerts lists, and «Top 10 only» in
+	 * Keywords. Choosing applies it, so their button is only for when scripts
+	 * are off (core hides it, .hide-if-js).
 	 */
 	function initSwitcher() {
-		var select = document.getElementById( 'cresume-stats-item-switch' );
+		[ 'cresume-stats-item-switch', 'cresume-stats-kwitem', 'cresume-stats-evitem' ].forEach( function ( id ) {
+			autoSubmit( document.getElementById( id ) );
+		} );
+
+		submitOnChange( document.getElementById( 'cresume-stats-top10' ) );
+	}
+
+	/**
+	 * Submit the form of a checkbox as soon as it changes. Unlike a <select>,
+	 * nothing changes it by accident: a click or the space bar is a choice.
+	 *
+	 * @param {HTMLInputElement|null} box The checkbox, if it is on the page.
+	 */
+	function submitOnChange( box ) {
+		if ( ! box || ! box.form ) {
+			return;
+		}
+
+		box.addEventListener( 'change', function () {
+			HTMLFormElement.prototype.submit.call( box.form );
+		} );
+	}
+
+	/**
+	 * Submit the form of a <select> when a choice is made. Arrow keys change a
+	 * closed <select> in some browsers: a choice made with the keyboard waits
+	 * for Enter, or every key press would leave the page.
+	 *
+	 * @param {HTMLSelectElement|null} select The selector, if it is on the page.
+	 */
+	function autoSubmit( select ) {
 		var byKeyboard = false;
 
 		if ( ! select || ! select.form ) {

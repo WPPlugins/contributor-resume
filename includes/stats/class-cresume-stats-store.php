@@ -1198,6 +1198,114 @@ class Cresume_Stats_Store {
 			)
 		);
 
+		return self::decode_events( $rows );
+	}
+
+	/**
+	 * Events of tracked items of a type, newest first, for the Alerts view of
+	 * the Stats screen. Same shape as events_after().
+	 *
+	 * What the screen lists is what an email would tell. The positions of a
+	 * keyword count only while it is attached to that item (events_count() and
+	 * this method apply the same rule in the query, so the pages add up to the
+	 * count; filtering the rows afterwards would leave short pages), and an
+	 * event of an item that is no longer tracked is left out.
+	 *
+	 * Both filters travel as placeholders of one literal query: '' (all topics)
+	 * and 0 (all items) make their condition true, with no SQL fragment built
+	 * in a variable.
+	 *
+	 * @param int    $type      Type constant (TYPE_PLUGIN or TYPE_THEME).
+	 * @param string $since_day First UTC day (Y-m-d) to include.
+	 * @param string $topic     One of Cresume_Stats_Events::TOPICS, or '' for all.
+	 * @param int    $limit     Events per page (1 to 200).
+	 * @param int    $offset    Events to skip.
+	 * @param int    $item_id   One tracked item, or 0 for all of the type.
+	 * @return array[] id, day, topic, code, item_id, keyword_id, data (array).
+	 */
+	public static function events_page( $type, $since_day, $topic, $limit, $offset, $item_id = 0 ) {
+		global $wpdb;
+
+		$topic   = self::known_topic( $topic );
+		$limit   = max( 1, min( 200, (int) $limit ) );
+		$offset  = max( 0, (int) $offset );
+		$item_id = max( 0, (int) $item_id );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom tables of this plugin; the screen needs the current list.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT e.id, e.day, e.topic, e.code, e.item_id, e.keyword_id, e.data FROM {$wpdb->prefix}cresume_stats_events e
+				INNER JOIN {$wpdb->prefix}cresume_stats_items i ON i.id = e.item_id
+				WHERE i.role = 1 AND i.type = %d AND e.day >= %s
+				AND ( %s = '' OR e.topic = %s )
+				AND ( %d = 0 OR e.item_id = %d )
+				AND ( e.topic NOT IN ('searches', 'tags') OR EXISTS ( SELECT 1 FROM {$wpdb->prefix}cresume_stats_keyword_items ki WHERE ki.keyword_id = e.keyword_id AND ki.item_id = e.item_id ) )
+				ORDER BY e.day DESC, e.id DESC LIMIT %d OFFSET %d",
+				$type,
+				$since_day,
+				$topic,
+				$topic,
+				$item_id,
+				$item_id,
+				$limit,
+				$offset
+			)
+		);
+
+		return self::decode_events( (array) $rows );
+	}
+
+	/**
+	 * How many events events_page() lists in all, with the same rule and filters.
+	 *
+	 * @param int    $type      Type constant (TYPE_PLUGIN or TYPE_THEME).
+	 * @param string $since_day First UTC day (Y-m-d) to include.
+	 * @param string $topic     One of Cresume_Stats_Events::TOPICS, or '' for all.
+	 * @param int    $item_id   One tracked item, or 0 for all of the type.
+	 * @return int
+	 */
+	public static function events_count( $type, $since_day, $topic, $item_id = 0 ) {
+		global $wpdb;
+
+		$topic   = self::known_topic( $topic );
+		$item_id = max( 0, (int) $item_id );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom tables of this plugin; the screen needs the current count.
+		return (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$wpdb->prefix}cresume_stats_events e
+				INNER JOIN {$wpdb->prefix}cresume_stats_items i ON i.id = e.item_id
+				WHERE i.role = 1 AND i.type = %d AND e.day >= %s
+				AND ( %s = '' OR e.topic = %s )
+				AND ( %d = 0 OR e.item_id = %d )
+				AND ( e.topic NOT IN ('searches', 'tags') OR EXISTS ( SELECT 1 FROM {$wpdb->prefix}cresume_stats_keyword_items ki WHERE ki.keyword_id = e.keyword_id AND ki.item_id = e.item_id ) )",
+				$type,
+				$since_day,
+				$topic,
+				$topic,
+				$item_id,
+				$item_id
+			)
+		);
+	}
+
+	/**
+	 * A topic of Cresume_Stats_Events::TOPICS, or '' (all of them) for anything else.
+	 *
+	 * @param mixed $topic Value to check.
+	 * @return string
+	 */
+	private static function known_topic( $topic ) {
+		return ( is_string( $topic ) && in_array( $topic, Cresume_Stats_Events::TOPICS, true ) ) ? $topic : '';
+	}
+
+	/**
+	 * Rows of the events table as the events the rest of the plugin handles.
+	 *
+	 * @param object[] $rows Rows: id, day, topic, code, item_id, keyword_id, data.
+	 * @return array[] id, day, topic, code, item_id, keyword_id, data (array).
+	 */
+	private static function decode_events( array $rows ) {
 		$events = array();
 
 		foreach ( $rows as $row ) {

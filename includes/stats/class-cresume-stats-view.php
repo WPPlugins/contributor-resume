@@ -589,6 +589,7 @@ class Cresume_Stats_View {
 				?>
 			</p>
 
+			<?php // Choosing a plugin or ticking the box applies it (stats.js): the button is only for when scripts are off. ?>
 			<form method="get" action="<?php echo esc_url( admin_url( 'options-general.php' ) ); ?>" class="cresume-stats-filter">
 				<?php self::view_fields( $state, array( 'kwitem', 'top10', 'orderby', 'order' ) ); ?>
 				<label for="cresume-stats-kwitem" class="screen-reader-text"><?php esc_html_e( 'Plugin', 'contributor-resume' ); ?></label>
@@ -599,10 +600,10 @@ class Cresume_Stats_View {
 					<?php endforeach; ?>
 				</select>
 				<label class="cresume-inline">
-					<input type="checkbox" name="top10" value="1" <?php checked( $state['top10'] ); ?> />
+					<input type="checkbox" id="cresume-stats-top10" name="top10" value="1" <?php checked( $state['top10'] ); ?> />
 					<?php esc_html_e( 'Top 10 only', 'contributor-resume' ); ?>
 				</label>
-				<?php submit_button( __( 'Filter', 'contributor-resume' ), 'secondary', '', false ); ?>
+				<?php submit_button( __( 'Filter', 'contributor-resume' ), 'secondary hide-if-js', '', false ); ?>
 			</form>
 
 			<?php
@@ -1144,6 +1145,242 @@ class Cresume_Stats_View {
 		}
 
 		return 0 === $position ? '>100' : '#' . $position;
+	}
+
+	/**
+	 * Alerts view: the events the collections stored, newest first, each with
+	 * the day it happened. An email tells the most important lines of its
+	 * period and leaves out what does not fit; this is the whole list, in the
+	 * same words.
+	 *
+	 * @param array $state View state.
+	 */
+	public static function events( array $state ) {
+		$per_page = 20;
+		$topic    = (string) $state['topic'];
+		$item_id  = (int) $state['kwitem'];
+		$is_theme = Cresume_Stats_Store::TYPE_THEME === $state['type'];
+		$kept     = Cresume_Stats_Events::KEEP_DAYS;
+		$since    = gmdate( 'Y-m-d', time() - min( (int) $state['days'], $kept ) * DAY_IN_SECONDS );
+		$titles   = self::event_topics();
+		$total    = Cresume_Stats_Store::events_count( $state['type'], $since, $topic, $item_id );
+		$pages    = max( 1, (int) ceil( $total / $per_page ) );
+		$paged    = min( max( 1, (int) $state['paged'] ), $pages );
+		$events   = $total ? Cresume_Stats_Store::events_page( $state['type'], $since, $topic, $per_page, ( $paged - 1 ) * $per_page, $item_id ) : array();
+
+		$state['paged'] = $paged;
+
+		$items  = array();
+		$choice = array();
+
+		foreach ( Cresume_Stats_Store::tracked_items() as $row ) {
+			$items[ (int) $row->id ] = array(
+				'name' => Cresume_Stats_Query::short_name( $row->name ),
+				'slug' => (string) $row->slug,
+				'type' => (int) $row->type,
+			);
+
+			if ( (int) $row->type === (int) $state['type'] ) {
+				$choice[ (int) $row->id ] = $items[ (int) $row->id ]['name'];
+			}
+		}
+
+		natcasesort( $choice );
+
+		$keywords = $events ? Cresume_Stats_Mail_Message::keyword_labels() : array();
+		$links    = array(
+			'forum'  => __( 'Open threads', 'contributor-resume' ),
+			'review' => __( 'Read review', 'contributor-resume' ),
+			'org'    => __( 'View on WordPress.org', 'contributor-resume' ),
+		);
+		$marks    = array(
+			'up'   => '▲',
+			'down' => '▼',
+			'warn' => '!',
+		);
+		?>
+		<section class="cresume-card cresume-stats-table-card cresume-stats-events">
+			<p class="cresume-stats-intro">
+				<?php esc_html_e( 'Everything the daily collections found worth telling, newest first, with the day it happened. An email shows the most important lines of its period; this list has them all.', 'contributor-resume' ); ?>
+			</p>
+
+			<?php // Choosing applies it (stats.js, autoSubmit()): the button is only for when scripts are off. ?>
+			<form method="get" action="<?php echo esc_url( admin_url( 'options-general.php' ) ); ?>" class="cresume-stats-filter">
+				<?php self::view_fields( $state, array( 'kwitem', 'paged' ) ); ?>
+				<label for="cresume-stats-evitem" class="screen-reader-text"><?php esc_html_e( 'Plugin', 'contributor-resume' ); ?></label>
+				<select id="cresume-stats-evitem" name="kwitem">
+					<option value="0"><?php echo $is_theme ? esc_html__( 'All themes', 'contributor-resume' ) : esc_html__( 'All plugins', 'contributor-resume' ); ?></option>
+					<?php foreach ( $choice as $id => $name ) : ?>
+						<option value="<?php echo esc_attr( $id ); ?>" <?php selected( $item_id, $id ); ?>><?php echo esc_html( $name ); ?></option>
+					<?php endforeach; ?>
+				</select>
+				<?php submit_button( __( 'Filter', 'contributor-resume' ), 'secondary hide-if-js', '', false ); ?>
+			</form>
+
+			<?php
+			$filters = array_merge( array( '' => __( 'All', 'contributor-resume' ) ), $titles );
+			$last    = count( $filters ) - 1;
+			$index   = 0;
+			?>
+			<ul class="subsubsub cresume-stats-kw-nav cresume-stats-topics">
+				<?php foreach ( $filters as $key => $label ) : ?>
+					<li>
+						<a href="<?php echo esc_url( Cresume_Stats_Admin::view_url( $state, array( 'topic' => (string) $key ) ) ); ?>"<?php echo (string) $key === $topic ? ' class="current" aria-current="page"' : ''; ?>><?php echo esc_html( $label ); ?></a><?php echo $index++ < $last ? ' |' : ''; ?>
+					</li>
+				<?php endforeach; ?>
+			</ul>
+
+			<?php if ( ! $total ) : ?>
+				<p class="cresume-stats-events-empty">
+					<?php
+					echo ( '' === $topic && ! $item_id )
+						? esc_html__( 'No alerts in this period. They are stored when a daily collection finds something worth telling, such as a jump in downloads, a new review or a change of position.', 'contributor-resume' )
+						: esc_html__( 'No alerts of this kind in this period.', 'contributor-resume' );
+					?>
+				</p>
+			<?php else : ?>
+				<?php self::events_pager( $state, $total, $paged, $pages ); ?>
+				<table class="widefat striped cresume-stats-events-table">
+					<thead>
+						<tr>
+							<th scope="col" class="column-date"><?php esc_html_e( 'Date', 'contributor-resume' ); ?></th>
+							<th scope="col" class="column-topic"><?php esc_html_e( 'Topic', 'contributor-resume' ); ?></th>
+							<th scope="col"><?php esc_html_e( 'What happened', 'contributor-resume' ); ?></th>
+						</tr>
+					</thead>
+					<tbody>
+						<?php
+						foreach ( $events as $event ) :
+							if ( ! isset( $items[ $event['item_id'] ] ) ) {
+								continue;
+							}
+
+							$line = Cresume_Stats_Mail_Message::event_line( $event, $items[ $event['item_id'] ], $keywords );
+
+							// A code this version does not know is shown as it is stored,
+							// not hidden: the pages would stop adding up to the count.
+							if ( ! $line ) {
+								$line = array(
+									'dir'  => '',
+									'text' => $items[ $event['item_id'] ]['name'] . ': ' . $event['topic'] . ' / ' . $event['code'],
+									'url'  => '',
+									'link' => '',
+								);
+							}
+
+							$dir  = isset( $marks[ $line['dir'] ] ) ? $line['dir'] : '';
+							$url  = ( 0 === strpos( (string) $line['url'], 'https://' ) ) ? (string) $line['url'] : '';
+							$text = isset( $links[ $line['link'] ] ) ? $links[ $line['link'] ] : __( 'Open', 'contributor-resume' );
+							?>
+							<tr>
+								<td class="column-date"><?php echo esc_html( Cresume_Stats_Query::date( $event['day'] ) ); ?></td>
+								<td class="column-topic"><?php echo esc_html( isset( $titles[ $event['topic'] ] ) ? $titles[ $event['topic'] ] : $event['topic'] ); ?></td>
+								<td class="cresume-stats-event<?php echo '' !== $dir ? ' cresume-stats-event--' . esc_attr( $dir ) : ''; ?>">
+									<?php if ( '' !== $dir ) : ?>
+										<span class="cresume-stats-event-mark" aria-hidden="true"><?php echo esc_html( $marks[ $dir ] ); ?></span>
+									<?php endif; ?>
+									<?php echo esc_html( $line['text'] ); ?>
+									<?php if ( '' !== $url ) : ?>
+										<a href="<?php echo esc_url( $url ); ?>" target="_blank" rel="noopener"><?php echo esc_html( $text ); ?></a>
+									<?php endif; ?>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+				<?php self::events_pager( $state, $total, $paged, $pages ); ?>
+			<?php endif; ?>
+
+			<?php if ( (int) $state['days'] > $kept ) : ?>
+				<p class="description">
+					<?php
+					/* translators: %s: number of days */
+					echo esc_html( sprintf( __( 'Alerts are kept for %s days.', 'contributor-resume' ), number_format_i18n( $kept ) ) );
+					?>
+				</p>
+			<?php endif; ?>
+		</section>
+		<?php
+	}
+
+	/**
+	 * The topics of the alerts, in the order of the emails. New reviews and the
+	 * average rating are named in full: as «Reviews» and «Rating», their usual
+	 * Spanish translations («Valoraciones» and «Valoración») read as one topic.
+	 *
+	 * @return array topic => label.
+	 */
+	private static function event_topics() {
+		return array(
+			'downloads'     => __( 'Downloads', 'contributor-resume' ),
+			'installs'      => __( 'Active installs', 'contributor-resume' ),
+			'searches'      => __( 'Search positions', 'contributor-resume' ),
+			'tags'          => __( 'Tag pages', 'contributor-resume' ),
+			'reviews'       => __( 'New reviews', 'contributor-resume' ),
+			'rating'        => __( 'Average rating', 'contributor-resume' ),
+			'support'       => __( 'Support', 'contributor-resume' ),
+			'compatibility' => __( 'Compatibility', 'contributor-resume' ),
+		);
+	}
+
+	/**
+	 * Count and page links of the alerts list, with core's list-table markup.
+	 * Every link carries a fresh view nonce (Cresume_Stats_Admin::view_url()).
+	 *
+	 * @param array $state View state, with the page on screen.
+	 * @param int   $total Alerts in all.
+	 * @param int   $paged Page on screen.
+	 * @param int   $pages Pages in all.
+	 */
+	private static function events_pager( array $state, $total, $paged, $pages ) {
+		$nav = array(
+			'first' => array( 1, '«', __( 'First page', 'contributor-resume' ) ),
+			'prev'  => array( $paged - 1, '‹', __( 'Previous page', 'contributor-resume' ) ),
+			'next'  => array( $paged + 1, '›', __( 'Next page', 'contributor-resume' ) ),
+			'last'  => array( $pages, '»', __( 'Last page', 'contributor-resume' ) ),
+		);
+		?>
+		<div class="tablenav cresume-stats-events-nav">
+			<div class="tablenav-pages<?php echo $pages > 1 ? '' : ' one-page'; ?>">
+				<span class="displaying-num">
+					<?php
+					/* translators: %s: number of alerts */
+					echo esc_html( sprintf( _n( '%s alert', '%s alerts', $total, 'contributor-resume' ), number_format_i18n( $total ) ) );
+					?>
+				</span>
+				<?php if ( $pages > 1 ) : ?>
+					<span class="pagination-links">
+						<?php
+						foreach ( array( 'first', 'prev' ) as $key ) :
+							$link = $nav[ $key ];
+							?>
+							<?php if ( $paged > 1 ) : ?>
+								<a class="<?php echo esc_attr( $key ); ?>-page button" href="<?php echo esc_url( Cresume_Stats_Admin::view_url( $state, array( 'paged' => $link[0] ) ) ); ?>"><span class="screen-reader-text"><?php echo esc_html( $link[2] ); ?></span><span aria-hidden="true"><?php echo esc_html( $link[1] ); ?></span></a>
+							<?php else : ?>
+								<span class="tablenav-pages-navspan button disabled" aria-hidden="true"><?php echo esc_html( $link[1] ); ?></span>
+							<?php endif; ?>
+						<?php endforeach; ?>
+						<span class="paging-input">
+							<?php
+							/* translators: 1: current page, 2: number of pages */
+							echo esc_html( sprintf( __( 'Page %1$s of %2$s', 'contributor-resume' ), number_format_i18n( $paged ), number_format_i18n( $pages ) ) );
+							?>
+						</span>
+						<?php
+						foreach ( array( 'next', 'last' ) as $key ) :
+							$link = $nav[ $key ];
+							?>
+							<?php if ( $paged < $pages ) : ?>
+								<a class="<?php echo esc_attr( $key ); ?>-page button" href="<?php echo esc_url( Cresume_Stats_Admin::view_url( $state, array( 'paged' => $link[0] ) ) ); ?>"><span class="screen-reader-text"><?php echo esc_html( $link[2] ); ?></span><span aria-hidden="true"><?php echo esc_html( $link[1] ); ?></span></a>
+							<?php else : ?>
+								<span class="tablenav-pages-navspan button disabled" aria-hidden="true"><?php echo esc_html( $link[1] ); ?></span>
+							<?php endif; ?>
+						<?php endforeach; ?>
+					</span>
+				<?php endif; ?>
+			</div>
+		</div>
+		<?php
 	}
 
 	/**

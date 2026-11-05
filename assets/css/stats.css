@@ -624,6 +624,45 @@
 	margin: 0 0 12px;
 }
 
+/* Alerts */
+
+.cresume-stats-topics.subsubsub {
+	margin-bottom: 12px;
+}
+
+.cresume-stats-events-empty {
+	margin: 8px 0 0;
+}
+
+.cresume-stats-events-nav.tablenav {
+	height: auto;
+	margin: 8px 0;
+}
+
+.cresume-stats-events-table .column-date {
+	width: 150px;
+	white-space: nowrap;
+}
+
+.cresume-stats-events-table .column-topic {
+	width: 170px;
+}
+
+.cresume-stats-event-mark {
+	display: inline-block;
+	min-width: 1.2em;
+	font-weight: 700;
+}
+
+.cresume-stats-event--up .cresume-stats-event-mark {
+	color: #008a20;
+}
+
+.cresume-stats-event--down .cresume-stats-event-mark,
+.cresume-stats-event--warn .cresume-stats-event-mark {
+	color: #d63638;
+}
+
 .cresume-stats-kwbox {
 	margin: 0 0 16px;
 	padding: 12px 16px;

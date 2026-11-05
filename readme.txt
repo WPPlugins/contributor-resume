@@ -4,7 +4,7 @@ Tags: contributor, resume, stats, analytics, rank tracker
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.5.3
+Stable tag: 1.5.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -65,6 +65,7 @@ If you publish plugins or themes on WordPress.org, turn on the Stats tab and it 
 * Email reports for each user: a daily, weekly or monthly email, each with a summary of the period or only the alerts. Off by default, one email a day at most, and sent by your own site with no mailing service
 * Email alerts when something changes: big moves in downloads, active installs moving to another range, new reviews, the average rating, more open support threads and plugins not tested with a new WordPress
 * Position alerts for searches and tags: entering or leaving the top 10 or the first page, reaching number one, jumps of several places, and which plugin overtook yours
+* An Alerts list in the Stats screen with every alert found, newest first and with the day each one happened, so nothing is lost when an email has to cut lines
 * A page for every plugin or theme, sortable tables and charts, with the view you last used remembered in your browser
 * CSV export of every view
 * A dashboard widget each user sets up: which plugins or themes, which figures, the period, the order and the alerts
@@ -196,6 +197,13 @@ Reads your public GitHub profile and your most-starred public repositories.
 
 == Changelog ==
 
+= 1.5.4 =
+Stats has a new Alerts view with every alert the collections find, newest first, so nothing is lost when an email cuts lines. Also fixes a fatal error on networks when another plugin applies the wpmu_drop_tables filter with the list alone.
+
+* Improved: New Alerts view in Stats, next to Overview and Keywords. It lists every alert the daily collections find, newest first and with the day it happened: downloads, active installs, search and tag positions, reviews, rating, support and compatibility. An email shows only the most important lines of its period and leaves out what does not fit, so this list is where the rest is. Filter it by plugin or theme and by topic, with 20 alerts per page.
+* Improved: In Keywords, choosing a plugin or theme, or ticking Top 10 only, applies the filter right away, without the Filter button, like the selector on the page of each plugin or theme. With the keyboard, choose with the arrow keys and press Enter. The button is still there when JavaScript is off.
+* Fix: Deleting a site on a multisite network no longer depends on how other plugins use the `wpmu_drop_tables` filter. The callback that adds the stats tables to the ones WordPress deletes required a second argument, so a plugin applying the filter with the list alone ended in a fatal error in its own request, and with no site given it could add the stats tables of the main site. With no site to name, or the main site, it now returns the list as it came. WordPress itself always passes the site, so deleting a subsite worked.
+
 = 1.5.3 =
 Open support threads in Stats are now checked against the forum, so a thread you resolved no longer shows as open for up to a day. Also makes the collection and email locks atomic, and keeps sort links working on a Stats screen left open for more than a day.
 
@@ -235,8 +243,8 @@ For older changelog entries, please check the [changelog.txt](https://plugins.sv
 
 == Upgrade Notice ==
 
-= 1.5.3 =
-Open support threads in Stats are now checked against the forum, so a thread you resolved no longer shows as open for up to a day. Also makes the collection and email locks atomic, and keeps sort links working on a Stats screen left open for more than a day.
+= 1.5.4 =
+Stats has a new Alerts view with every alert the collections find, newest first, so nothing is lost when an email cuts lines. Also fixes a fatal error on networks when another plugin applies the wpmu_drop_tables filter with the list alone.
 
 == Support ==
 

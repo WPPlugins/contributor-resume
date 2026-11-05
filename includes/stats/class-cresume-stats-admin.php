@@ -268,6 +268,8 @@ class Cresume_Stats_Admin {
 			'orderby' => '',
 			'order'   => '',
 			'peek'    => false,
+			'topic'   => '',
+			'paged'   => 1,
 		);
 	}
 
@@ -315,6 +317,8 @@ class Cresume_Stats_Admin {
 		$top10   = isset( $_GET['top10'] ) && '1' === sanitize_key( wp_unslash( $_GET['top10'] ) );
 		$orderby = isset( $_GET['orderby'] ) ? sanitize_key( wp_unslash( $_GET['orderby'] ) ) : '';
 		$order   = isset( $_GET['order'] ) ? sanitize_key( wp_unslash( $_GET['order'] ) ) : '';
+		$topic   = isset( $_GET['topic'] ) ? sanitize_key( wp_unslash( $_GET['topic'] ) ) : '';
+		$paged   = isset( $_GET['paged'] ) ? absint( $_GET['paged'] ) : 1;
 
 		if ( 'theme' === $type && Cresume_Stats_Store::count_tracked( Cresume_Stats_Store::TYPE_THEME ) ) {
 			$state['type'] = Cresume_Stats_Store::TYPE_THEME;
@@ -326,8 +330,15 @@ class Cresume_Stats_Admin {
 			$state['days'] = $days;
 		}
 
-		if ( in_array( $view, array( 'overview', 'item', 'keywords', 'peek' ), true ) ) {
+		if ( in_array( $view, array( 'overview', 'item', 'keywords', 'events', 'peek' ), true ) ) {
 			$state['view'] = $view;
+		}
+
+		// The list of alerts: a topic of the closed list (anything else is all of
+		// them) and a page of 1 or more. Neither is remembered in the cookie.
+		if ( 'events' === $state['view'] ) {
+			$state['topic'] = in_array( $topic, Cresume_Stats_Events::TOPICS, true ) ? $topic : '';
+			$state['paged'] = max( 1, $paged );
 		}
 
 		// A quick look at another author: its own items, periods up to 90 days.
@@ -533,6 +544,22 @@ class Cresume_Stats_Admin {
 			}
 		}
 
+		if ( 'events' === $state['view'] ) {
+			// The plugin or theme chosen in a list view (read_state() takes only
+			// tracked items), shared with the Keywords view.
+			if ( ! empty( $state['kwitem'] ) ) {
+				$args['kwitem'] = (int) $state['kwitem'];
+			}
+
+			if ( ! empty( $state['topic'] ) ) {
+				$args['topic'] = $state['topic'];
+			}
+
+			if ( ! empty( $state['paged'] ) && (int) $state['paged'] > 1 ) {
+				$args['paged'] = (int) $state['paged'];
+			}
+		}
+
 		if ( '' !== $state['orderby'] ) {
 			$args['orderby'] = $state['orderby'];
 
@@ -561,6 +588,12 @@ class Cresume_Stats_Admin {
 		if ( ( isset( $changes['view'] ) && $changes['view'] !== $state['view'] ) || ( isset( $changes['kw'] ) && $changes['kw'] !== $state['kw'] ) ) {
 			$next['orderby'] = '';
 			$next['order']   = '';
+		}
+
+		// A list starts again from its first page, unless the link names the page:
+		// changing the topic, the period or the type leaves the old page behind.
+		if ( ! isset( $changes['paged'] ) ) {
+			$next['paged'] = 1;
 		}
 
 		return add_query_arg( self::view_args( $next ), admin_url( 'options-general.php' ) );
@@ -718,6 +751,8 @@ class Cresume_Stats_Admin {
 			Cresume_Stats_View::item( $items[ $state['item'] ], $state );
 		} elseif ( 'keywords' === $state['view'] ) {
 			Cresume_Stats_View::keywords( $items, $state );
+		} elseif ( 'events' === $state['view'] ) {
+			Cresume_Stats_View::events( $state );
 		} else {
 			Cresume_Stats_View::overview( $items, $state );
 		}
@@ -892,17 +927,21 @@ class Cresume_Stats_Admin {
 		$themes   = Cresume_Stats_Store::count_tracked( Cresume_Stats_Store::TYPE_THEME );
 		$keywords = Cresume_Stats_Store::count_search_keywords( $state['type'] );
 		$on_kw    = 'keywords' === $state['view'];
+		$on_ev    = 'events' === $state['view'];
 		?>
 		<div class="cresume-stats-toolbar">
 			<ul class="subsubsub">
 				<li>
-					<a href="<?php echo esc_url( self::view_url( $state, array( 'view' => 'overview' ) ) ); ?>"<?php echo $on_kw ? '' : ' class="current" aria-current="page"'; ?>><?php esc_html_e( 'Overview', 'contributor-resume' ); ?></a> |
+					<a href="<?php echo esc_url( self::view_url( $state, array( 'view' => 'overview' ) ) ); ?>"<?php echo ( $on_kw || $on_ev ) ? '' : ' class="current" aria-current="page"'; ?>><?php esc_html_e( 'Overview', 'contributor-resume' ); ?></a> |
 				</li>
 				<li>
 					<a href="<?php echo esc_url( self::view_url( $state, array( 'view' => 'keywords' ) ) ); ?>"<?php echo $on_kw ? ' class="current" aria-current="page"' : ''; ?>>
 						<?php esc_html_e( 'Keywords', 'contributor-resume' ); ?>
 						<span class="count">(<?php echo esc_html( number_format_i18n( $keywords ) ); ?>)</span>
-					</a>
+					</a> |
+				</li>
+				<li>
+					<a href="<?php echo esc_url( self::view_url( $state, array( 'view' => 'events', 'topic' => '' ) ) ); ?>"<?php echo $on_ev ? ' class="current" aria-current="page"' : ''; ?>><?php esc_html_e( 'Alerts', 'contributor-resume' ); ?></a>
 				</li>
 			</ul>
 

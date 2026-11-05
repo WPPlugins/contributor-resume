@@ -263,17 +263,50 @@ KEY topic_item (topic,item_id,day)
 	 * (`wpmu_drop_tables`, wp-includes/ms-site.php:832). Harmless for sites
 	 * that never enabled the module: core drops with IF EXISTS.
 	 *
+	 * The second argument is optional because a plugin may apply the filter
+	 * with the list alone, and WP_Hook then calls this with one argument
+	 * (wp-includes/class-wp-hook.php:352-353 in 7.1.4): a required parameter would
+	 * end in an ArgumentCountError that takes down that other plugin's request.
+	 * Without a subsite to name, the list goes back as it came: a site id of 0
+	 * would give get_blog_prefix() the base prefix, which is the prefix of the
+	 * main site's tables.
+	 *
 	 * @param string[] $tables  Tables core is about to drop.
-	 * @param int      $site_id Site being deleted.
+	 * @param int      $site_id Site being deleted. 0 when the caller names none.
 	 * @return string[]
 	 */
-	public static function filter_drop_tables( $tables, $site_id ) {
+	public static function filter_drop_tables( $tables, $site_id = 0 ) {
 		global $wpdb;
+
+		$tables = (array) $tables;
+
+		// get_site() only exists on a network, and nothing stops a plugin from
+		// applying this filter on a single site.
+		if ( ! is_multisite() ) {
+			return $tables;
+		}
+
+		$site_id = (int) $site_id;
+		$site    = ( $site_id > 0 ) ? get_site( $site_id ) : null;
+
+		// No subsite, or the main site of its network, whose tables are never
+		// dropped by deleting a site.
+		if ( ! $site || is_main_site( $site_id, (int) $site->network_id ) ) {
+			return $tables;
+		}
 
 		$prefix = $wpdb->get_blog_prefix( $site_id );
 
+		if ( $prefix === $wpdb->base_prefix ) {
+			return $tables;
+		}
+
 		foreach ( self::TABLES as $name ) {
-			$tables[] = $prefix . 'cresume_stats_' . $name;
+			$table = $prefix . 'cresume_stats_' . $name;
+
+			if ( ! in_array( $table, $tables, true ) ) {
+				$tables[] = $table;
+			}
 		}
 
 		return $tables;
