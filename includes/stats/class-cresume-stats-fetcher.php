@@ -50,6 +50,50 @@ class Cresume_Stats_Fetcher extends Cresume_API_Client {
 	const MAX_PAGES = 5;
 
 	/**
+	 * Most slugs one information request takes. With 101, WordPress.org answers
+	 * 422, «A maximum of 100 plugins can be queried at once» (6 Nov 2026).
+	 *
+	 * @var int
+	 */
+	const INFO_MAX = 100;
+
+	/**
+	 * Results of the search of competitors (1.6.0).
+	 *
+	 * @var int
+	 */
+	const SEARCH_RESULTS = 10;
+
+	/**
+	 * Characters a search of competitors needs before it asks WordPress.org.
+	 *
+	 * @var int
+	 */
+	const SEARCH_MIN = 2;
+
+	/**
+	 * Characters of a search of competitors, at most.
+	 *
+	 * @var int
+	 */
+	const SEARCH_MAX = 100;
+
+	/**
+	 * Seconds a search of competitors is kept.
+	 *
+	 * @var int
+	 */
+	const SEARCH_CACHE = 900;
+
+	/**
+	 * Prefix of the transients of the search of competitors. uninstall.php
+	 * deletes them by this prefix, even when the data is kept.
+	 *
+	 * @var string
+	 */
+	const SEARCH_PREFIX = 'cresume_srch_';
+
+	/**
 	 * Largest `limit` downloads.php honours.
 	 *
 	 * @var int
@@ -143,8 +187,10 @@ class Cresume_Stats_Fetcher extends Cresume_API_Client {
 	}
 
 	/**
-	 * Fields asked for in searches and tag pages: only what a ranking needs.
-	 * Trimming them takes a search from 1.1 MB to 37 KB.
+	 * Fields asked for in searches and tag pages: only what a ranking needs,
+	 * plus the date of the last update (1.6.0), which tells an abandoned plugin
+	 * in a top 10 for the competitors view. Trimming them takes a search from
+	 * 1.1 MB to 37 KB; the date adds about 3 KB.
 	 *
 	 * @param int $type Type constant.
 	 * @return array
@@ -158,7 +204,7 @@ class Cresume_Stats_Fetcher extends Cresume_API_Client {
 				'rating'          => 0,
 				'ratings'         => 0,
 				'downloaded'      => 0,
-				'last_updated'    => 0,
+				'last_updated'    => 1,
 				'homepage'        => 0,
 				'tags'            => 0,
 				'screenshot_url'  => 0,
@@ -183,7 +229,7 @@ class Cresume_Stats_Fetcher extends Cresume_API_Client {
 			'rating'            => 0,
 			'ratings'           => 0,
 			'downloaded'        => 0,
-			'last_updated'      => 0,
+			'last_updated'      => 1,
 			'added'             => 0,
 			'homepage'          => 0,
 			'donate_link'       => 0,
@@ -297,25 +343,7 @@ class Cresume_Stats_Fetcher extends Cresume_API_Client {
 			$ratings[ $stars ] = isset( $raw['ratings'][ $stars ] ) ? absint( $raw['ratings'][ $stars ] ) : 0;
 		}
 
-		$icon = '';
-
-		if ( $is_theme ) {
-			$icon = isset( $raw['screenshot_url'] ) ? (string) $raw['screenshot_url'] : '';
-
-			// The Themes API returns protocol-relative screenshot URLs.
-			if ( 0 === strpos( $icon, '//' ) ) {
-				$icon = 'https:' . $icon;
-			}
-		} elseif ( isset( $raw['icons'] ) && is_array( $raw['icons'] ) ) {
-			foreach ( array( '2x', '1x', 'svg', 'default' ) as $size ) {
-				if ( ! empty( $raw['icons'][ $size ] ) ) {
-					$icon = (string) $raw['icons'][ $size ];
-					break;
-				}
-			}
-		}
-
-		$icon = esc_url_raw( $icon, array( 'https' ) );
+		$icon = self::icon_of( $is_theme, $raw );
 
 		$updated = '';
 		if ( ! empty( $raw['last_updated_time'] ) ) {
@@ -327,7 +355,7 @@ class Cresume_Stats_Fetcher extends Cresume_API_Client {
 		return array(
 			'slug'    => $slug,
 			'name'    => self::clean_text( isset( $raw['name'] ) ? $raw['name'] : $slug, 255 ),
-			'icon'    => strlen( $icon ) <= 255 ? $icon : '',
+			'icon'    => $icon,
 			'added'   => self::clean_date( isset( $raw['added'] ) ? $raw['added'] : '' ),
 			'tags'    => $is_theme ? array() : self::clean_tags( isset( $raw['tags'] ) ? $raw['tags'] : array() ),
 			'reading' => array(
@@ -343,6 +371,174 @@ class Cresume_Stats_Fetcher extends Cresume_API_Client {
 				'tested'           => $is_theme ? '' : self::clean_text( isset( $raw['tested'] ) ? $raw['tested'] : '', 20 ),
 				'last_updated'     => self::clean_datetime( $updated ),
 			),
+		);
+	}
+
+	/**
+	 * The icon of a plugin, or the screenshot of a theme, as an https address
+	 * of 255 characters at most, or ''.
+	 *
+	 * @param bool  $is_theme Whether it is a theme.
+	 * @param array $raw      Raw API item.
+	 * @return string
+	 */
+	private static function icon_of( $is_theme, array $raw ) {
+		$icon = '';
+
+		if ( $is_theme ) {
+			$icon = isset( $raw['screenshot_url'] ) && is_string( $raw['screenshot_url'] ) ? $raw['screenshot_url'] : '';
+
+			// The Themes API returns protocol-relative screenshot URLs.
+			if ( 0 === strpos( $icon, '//' ) ) {
+				$icon = 'https:' . $icon;
+			}
+		} elseif ( isset( $raw['icons'] ) && is_array( $raw['icons'] ) ) {
+			foreach ( array( '2x', '1x', 'svg', 'default' ) as $size ) {
+				if ( ! empty( $raw['icons'][ $size ] ) && is_string( $raw['icons'][ $size ] ) ) {
+					$icon = $raw['icons'][ $size ];
+					break;
+				}
+			}
+		}
+
+		$icon = esc_url_raw( $icon, array( 'https' ) );
+
+		return strlen( $icon ) <= 255 ? $icon : '';
+	}
+
+	/**
+	 * Search the directory to add a competitor (1.6.0): what a person types,
+	 * matched by WordPress.org against slugs and names, in the order of the web
+	 * search. Measured on 7 Nov 2026: the slug comes first («wpo-tweaks» and
+	 * «wpo tweaks» find WPO Tweaks, whose name is DietPress; «/vigilante/»
+	 * finds Vigilant), so no lookup by slug is needed. Closed plugins never
+	 * come back. About 5 KB for 10 results.
+	 *
+	 * The answer is kept SEARCH_CACHE seconds per type and text, so typing the
+	 * same search again asks nothing.
+	 *
+	 * @param int    $type  Type constant.
+	 * @param string $query Text typed, already trimmed and cut to SEARCH_MAX.
+	 * @return array|WP_Error ['results' => int, 'list' => [['slug', 'name',
+	 *                        'icon', 'installs', 'rating', 'num_ratings'], …]].
+	 */
+	public function search( $type, $query ) {
+		$type  = Cresume_Stats_Store::TYPE_THEME === (int) $type ? Cresume_Stats_Store::TYPE_THEME : Cresume_Stats_Store::TYPE_PLUGIN;
+		$query = (string) $query;
+		$key   = self::SEARCH_PREFIX . md5( $type . '|' . mb_strtolower( $query, 'UTF-8' ) );
+		$kept  = get_transient( $key );
+
+		if ( is_array( $kept ) && isset( $kept['results'], $kept['list'] ) ) {
+			return $kept;
+		}
+
+		$is_theme = Cresume_Stats_Store::TYPE_THEME === $type;
+		$args     = array(
+			'action'            => $is_theme ? 'query_themes' : 'query_plugins',
+			// Encoded here: add_query_arg() does not encode values (see query_url()).
+			'request[search]'   => rawurlencode( $query ),
+			'request[per_page]' => self::SEARCH_RESULTS,
+			'request[page]'     => 1,
+		);
+
+		foreach ( self::search_fields( $type ) as $field => $on ) {
+			$args[ 'request[fields][' . $field . ']' ] = $on;
+		}
+
+		$data = $this->get_json( add_query_arg( $args, $is_theme ? self::THEMES_API : self::PLUGINS_API ) );
+
+		if ( is_wp_error( $data ) ) {
+			return $data;
+		}
+
+		$list_key = $is_theme ? 'themes' : 'plugins';
+
+		if ( ! is_array( $data ) || ! isset( $data[ $list_key ], $data['info'] ) || ! is_array( $data[ $list_key ] ) ) {
+			return self::bad_payload();
+		}
+
+		$list = array();
+
+		foreach ( $data[ $list_key ] as $row ) {
+			$slug = is_array( $row ) && isset( $row['slug'] ) && is_string( $row['slug'] ) ? $row['slug'] : '';
+
+			if ( ! preg_match( '/^[a-z0-9-]{1,191}$/', $slug ) || isset( $list[ $slug ] ) ) {
+				continue;
+			}
+
+			$list[ $slug ] = array(
+				'slug'        => $slug,
+				'name'        => self::clean_text( isset( $row['name'] ) && is_scalar( $row['name'] ) ? $row['name'] : $slug, 120 ),
+				'icon'        => self::icon_of( $is_theme, $row ),
+				'installs'    => isset( $row['active_installs'] ) ? absint( $row['active_installs'] ) : 0,
+				'rating'      => isset( $row['rating'] ) ? min( 100, absint( $row['rating'] ) ) : 0,
+				'num_ratings' => isset( $row['num_ratings'] ) ? absint( $row['num_ratings'] ) : 0,
+			);
+
+			if ( count( $list ) >= self::SEARCH_RESULTS ) {
+				break;
+			}
+		}
+
+		$out = array(
+			'results' => isset( $data['info']['results'] ) ? absint( $data['info']['results'] ) : count( $list ),
+			'list'    => array_values( $list ),
+		);
+
+		set_transient( $key, $out, self::SEARCH_CACHE );
+
+		return $out;
+	}
+
+	/**
+	 * Fields asked for in the search of competitors: what a result shows.
+	 *
+	 * @param int $type Type constant.
+	 * @return array
+	 */
+	private static function search_fields( $type ) {
+		if ( Cresume_Stats_Store::TYPE_THEME === (int) $type ) {
+			return array(
+				'active_installs' => 1,
+				'rating'          => 1,
+				'num_ratings'     => 1,
+				'screenshot_url'  => 1,
+				'description'     => 0,
+				'sections'        => 0,
+				'ratings'         => 0,
+				'downloaded'      => 0,
+				'last_updated'    => 0,
+				'homepage'        => 0,
+				'tags'            => 0,
+				'versions'        => 0,
+				'theme_url'       => 0,
+			);
+		}
+
+		return array(
+			'active_installs'   => 1,
+			'rating'            => 1,
+			'num_ratings'       => 1,
+			'icons'             => 1,
+			'short_description' => 0,
+			'description'       => 0,
+			'sections'          => 0,
+			'tags'              => 0,
+			'versions'          => 0,
+			'contributors'      => 0,
+			'screenshots'       => 0,
+			'banners'           => 0,
+			'compatibility'     => 0,
+			'reviews'           => 0,
+			'ratings'           => 0,
+			'downloaded'        => 0,
+			'last_updated'      => 0,
+			'added'             => 0,
+			'homepage'          => 0,
+			'donate_link'       => 0,
+			'tested'            => 0,
+			'requires'          => 0,
+			'requires_php'      => 0,
 		);
 	}
 
@@ -683,7 +879,9 @@ class Cresume_Stats_Fetcher extends Cresume_API_Client {
 	 * @param int    $type  Type constant.
 	 * @param string $by    'search' or 'tag'.
 	 * @param string $value Search text or tag slug.
-	 * @return array|WP_Error ['results' => int, 'list' => [[slug, installs], …]]
+	 * @return array|WP_Error ['results' => int, 'list' => [[slug, installs, updated, name], …]],
+	 *                        `updated` the day of the last update (Y-m-d) or '', and
+	 *                        `name` the plain name (up to 120 characters) or ''.
 	 */
 	public function listing( $type, $by, $value ) {
 		$data = $this->get_json( self::query_url( $type, $by, $value ) );
@@ -707,7 +905,17 @@ class Cresume_Stats_Fetcher extends Cresume_API_Client {
 				continue;
 			}
 
-			$list[] = array( $slug, isset( $row['active_installs'] ) ? absint( $row['active_installs'] ) : 0 );
+			$updated = '';
+
+			if ( ! empty( $row['last_updated'] ) && is_scalar( $row['last_updated'] ) ) {
+				$updated = substr( self::clean_datetime( $row['last_updated'] ), 0, 10 );
+			}
+
+			// The name comes in every answer, even with the fields trimmed: the
+			// suggestions of competitors (1.6.0) show it without asking again.
+			$name = self::clean_text( isset( $row['name'] ) && is_scalar( $row['name'] ) ? $row['name'] : '', 120 );
+
+			$list[] = array( $slug, isset( $row['active_installs'] ) ? absint( $row['active_installs'] ) : 0, $updated, $name );
 
 			if ( count( $list ) >= self::PER_PAGE ) {
 				break;
@@ -718,6 +926,107 @@ class Cresume_Stats_Fetcher extends Cresume_API_Client {
 			'results' => isset( $data['info']['results'] ) ? absint( $data['info']['results'] ) : count( $list ),
 			'list'    => $list,
 		);
+	}
+
+	/**
+	 * Several plugins or themes by slug in one request: the competitors of the
+	 * own items (Cresume_Stats_Rivals), read like the author's own catalog.
+	 *
+	 * Each slug comes back with its status on WordPress.org: 0 listed (with the
+	 * item normalized as normalize_item() does for the catalog), 1 closed (with
+	 * the day and the reason WordPress.org gives) or 2 not found. One closed or
+	 * missing slug does not spoil the others: WordPress.org answers each one on
+	 * its own (checked on 6 Nov 2026: «Plugin not found.», «Theme not found»,
+	 * and `error: closed` with `closed_date` and `reason`).
+	 *
+	 * @param int      $type  Type constant.
+	 * @param string[] $slugs Slugs; only the first INFO_MAX valid ones are asked for.
+	 * @return array|WP_Error slug => ['status' => int, 'name' => string,
+	 *                        'item' => array|null, 'closed_on' => string, 'reason' => string].
+	 */
+	public function info( $type, array $slugs ) {
+		$clean = array();
+
+		foreach ( $slugs as $slug ) {
+			if ( is_string( $slug ) && preg_match( '/^[a-z0-9-]{1,191}$/', $slug ) ) {
+				$clean[ $slug ] = true;
+			}
+		}
+
+		$clean = array_slice( array_keys( $clean ), 0, self::INFO_MAX );
+
+		if ( ! $clean ) {
+			return array();
+		}
+
+		$is_theme = Cresume_Stats_Store::TYPE_THEME === (int) $type;
+		$args     = array(
+			'action'         => $is_theme ? 'theme_information' : 'plugin_information',
+			// Slugs are [a-z0-9-] only (checked above), so the list needs no encoding.
+			'request[slugs]' => implode( ',', $clean ),
+		);
+
+		foreach ( self::catalog_fields( $type ) as $field => $on ) {
+			$args[ 'request[fields][' . $field . ']' ] = $on;
+		}
+
+		$data = $this->get_json( add_query_arg( $args, $is_theme ? self::THEMES_API : self::PLUGINS_API ) );
+
+		if ( is_wp_error( $data ) ) {
+			return $data;
+		}
+
+		if ( ! is_array( $data ) ) {
+			return self::bad_payload();
+		}
+
+		$out = array();
+
+		foreach ( $clean as $slug ) {
+			if ( ! isset( $data[ $slug ] ) || ! is_array( $data[ $slug ] ) ) {
+				continue;
+			}
+
+			$raw  = $data[ $slug ];
+			$name = self::clean_text( isset( $raw['name'] ) && is_scalar( $raw['name'] ) ? $raw['name'] : $slug, 255 );
+
+			if ( isset( $raw['error'] ) ) {
+				$closed = 'closed' === $raw['error'] || ! empty( $raw['closed'] );
+
+				$out[ $slug ] = array(
+					'status'    => $closed ? 1 : 2,
+					'name'      => '' !== $name ? $name : $slug,
+					'item'      => null,
+					'closed_on' => $closed ? self::clean_date( isset( $raw['closed_date'] ) && is_scalar( $raw['closed_date'] ) ? $raw['closed_date'] : '' ) : '',
+					'reason'    => $closed && isset( $raw['reason'] ) && is_scalar( $raw['reason'] ) ? substr( sanitize_key( (string) $raw['reason'] ), 0, 60 ) : '',
+				);
+				continue;
+			}
+
+			// The slug of the answer wins (`+` keeps the left key): the one asked
+			// for only fills in when the answer has none.
+			$item = $this->normalize_item( $type, $raw + array( 'slug' => $slug ) );
+
+			// The answer for one slug has to be about that slug.
+			if ( ! $item || $slug !== $item['slug'] ) {
+				continue;
+			}
+
+			$out[ $slug ] = array(
+				'status'    => 0,
+				'name'      => $item['name'],
+				'item'      => $item,
+				'closed_on' => '',
+				'reason'    => '',
+			);
+		}
+
+		// Not one of the slugs asked for came back: the answer is not one of these.
+		if ( ! $out ) {
+			return self::bad_payload();
+		}
+
+		return $out;
 	}
 
 	/**

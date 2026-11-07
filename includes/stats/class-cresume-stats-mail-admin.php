@@ -68,6 +68,13 @@ class Cresume_Stats_Mail_Admin {
 		// Always sent, even when empty: with every box unticked nothing arrives,
 		// and that has to mean «no topic» and not «the default».
 		$raw['topics'] = ( isset( $_POST['topics'] ) && is_array( $_POST['topics'] ) ) ? array_map( 'sanitize_key', wp_unslash( $_POST['topics'] ) ) : array();
+		// The topics the form showed: one it did not show comes on (1.6.0). A
+		// form without the list (one from before 1.6.0) knew the old topics.
+		if ( isset( $_POST['seen'] ) && is_array( $_POST['seen'] ) ) {
+			$raw['seen'] = array_map( 'sanitize_key', wp_unslash( $_POST['seen'] ) );
+		}
+
+		$raw['overtakes'] = isset( $_POST['overtakes'] ) ? sanitize_key( wp_unslash( $_POST['overtakes'] ) ) : '';
 		$raw['scope']  = isset( $_POST['scope'] ) ? sanitize_key( wp_unslash( $_POST['scope'] ) ) : '';
 		$raw['jump']   = isset( $_POST['jump'] ) ? sanitize_key( wp_unslash( $_POST['jump'] ) ) : '';
 		$raw['picked'] = ( isset( $_POST['picked'] ) && is_array( $_POST['picked'] ) ) ? array_map( 'sanitize_text_field', wp_unslash( $_POST['picked'] ) ) : array();
@@ -144,6 +151,7 @@ class Cresume_Stats_Mail_Admin {
 			'rating'        => __( 'Changes in the average rating', 'contributor-resume' ),
 			'support'       => __( 'More open support threads', 'contributor-resume' ),
 			'compatibility' => __( 'Plugins not tested with a new WordPress version', 'contributor-resume' ),
+			'competitors'   => __( 'Competitors: who passed whom, releases, closings and more', 'contributor-resume' ),
 		);
 		?>
 		<section class="cresume-card cresume-stats-mail">
@@ -176,11 +184,21 @@ class Cresume_Stats_Mail_Admin {
 						<?php foreach ( $topics as $key => $label ) : ?>
 							<label class="cresume-inline">
 								<input type="checkbox" name="topics[]" value="<?php echo esc_attr( $key ); ?>" <?php checked( in_array( $key, $prefs['topics'], true ) ); ?> />
+								<input type="hidden" name="seen[]" value="<?php echo esc_attr( $key ); ?>" />
 								<?php echo esc_html( $label ); ?>
 							</label>
 						<?php endforeach; ?>
 					</div>
 				</fieldset>
+
+				<p class="cresume-stats-mail-field">
+					<label for="cresume-mail-overtakes"><strong><?php esc_html_e( 'Overtakes in searches and tags', 'contributor-resume' ); ?></strong></label>
+					<select id="cresume-mail-overtakes" name="overtakes">
+						<option value="rivals" <?php selected( $prefs['overtakes'], 'rivals' ); ?>><?php esc_html_e( 'Only from competitors, when there are some', 'contributor-resume' ); ?></option>
+						<option value="all" <?php selected( $prefs['overtakes'], 'all' ); ?>><?php esc_html_e( 'From any plugin or theme next to yours', 'contributor-resume' ); ?></option>
+					</select>
+					<span class="description"><?php esc_html_e( 'With the first choice, a plugin or theme that has competitors only hears how they pass it or fall behind, in the Competitors group. One without competitors hears every overtake.', 'contributor-resume' ); ?></span>
+				</p>
 
 				<p class="cresume-stats-mail-field">
 					<label for="cresume-mail-jump"><strong><?php esc_html_e( 'Smallest position change to report', 'contributor-resume' ); ?></strong></label>

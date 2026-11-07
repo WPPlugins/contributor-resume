@@ -1,7 +1,21 @@
-Contributor Résumé and Insights — Full changelog
+Contributor Résumé, Rank and Competitor Tracker — Full changelog
 
 For each release, see the entries below. The latest version is always at the top.
 The current release notes also live in readme.txt under "== Changelog ==".
+
+= 1.6.0 =
+* New: Competitor tracking. Choose up to 10 competitors for each plugin or theme with a search of the directory by name or slug, with results as you type, or from suggestions taken from your own keywords, each with the reason it is there. They are read every day like your own, with two years of download history from the first day. Market leaders are suggested apart: a leader is followed like the rest but not counted when comparing who ranks better. When a plugin or theme has its 10, the screen says so and explains how to make room.
+* New: Competitors view in Stats. Five figures, a sortable head-to-head table, a keyword-by-keyword table that shows where you rank better, one downloads chart for all of them (on a logarithmic scale or as an index that starts everyone at 100), your share of the top 10 of your keywords and the opportunities it shows.
+* New: Competitor alerts, in the Alerts view and in the emails. A competitor passes you or falls behind, enters or leaves the top 10, ranks for one of your keywords for the first time, releases a version, says it is tested with a newer WordPress than yours, changes its installs range or rating, gets a spike in downloads without a release, goes 6 or 12 months without an update or is closed on WordPress.org.
+* New: The email summary has a block for each plugin or theme with competitors, with four figures, the head to head and the opportunities, and the subject carries the competitor alert that matters most. The new topic is on for whoever already had the emails set up.
+* New: A Competitors box on the page of each plugin or theme, the places of its competitors under each search in Keywords, a column in Overview, two CSV datasets and a Competitors layout in the dashboard widget. The One plugin layout of the widget also says in how many keywords it ranks better than its competitors.
+* New: `wp cresume stats competitors list`, `add` and `remove`.
+* Improved: The plugin is now called Contributor Résumé, Rank and Competitor Tracker, and the new name shows on its screens and in the emails. The résumé block and the link in the account menu of the toolbar keep the short name.
+* Improved: The views of Stats are four cards with a figure each (Overview, Competitors, Keywords and Alerts), and the filters sit in a labelled strip below them.
+* Improved: For a plugin or theme with competitors, the emails and the Alerts view leave out the overtakes of other neighbours by default, because the competitors' own are told apart. Each user can go back to every overtake, in the Emails tab and in the Alerts view.
+* Improved: On the page of each plugin or theme, the downloads chart is a box you can move, fold or hide like the others, next to active installs and at the same height. Translations and version adoption line up as well.
+* Improved: The stats tables are updated automatically to keep the competitors and their positions.
+* Improved: The dashboard widget settings ignore unexpected values without a PHP notice, and the rating bars are drawn empty when WordPress.org gives no breakdown of the ratings.
 
 = 1.5.4 =
 * Improved: New Alerts view in Stats, next to Overview and Keywords. It lists every alert the daily collections find, newest first and with the day it happened: downloads, active installs, search and tag positions, reviews, rating, support and compatibility. An email shows only the most important lines of its period and leaves out what does not fit, so this list is where the rest is. Filter it by plugin or theme and by topic, with 20 alerts per page.

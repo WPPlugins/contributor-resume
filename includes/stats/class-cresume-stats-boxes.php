@@ -70,6 +70,34 @@ class Cresume_Stats_Boxes {
 	 */
 	public static function init() {
 		add_action( 'admin_post_cresume_stats_boxes', array( __CLASS__, 'handle' ) );
+		add_filter( 'get_user_option_meta-box-order_' . self::screen(), array( __CLASS__, 'order_with_downloads' ) );
+	}
+
+	/**
+	 * The downloads box at the top of the left column for whoever saved an
+	 * order of the boxes before it existed (1.6.0): core would put a box that
+	 * is not in the saved order at the end of its column, and the chart that
+	 * used to open the page would end up last. Read only: the order is saved
+	 * again, with the box, the next time the user moves one.
+	 *
+	 * @param mixed $order Saved order (context => comma-separated box ids), or false.
+	 * @return mixed
+	 */
+	public static function order_with_downloads( $order ) {
+		if ( ! is_array( $order ) ) {
+			return $order;
+		}
+
+		foreach ( $order as $ids ) {
+			if ( is_string( $ids ) && in_array( 'cresume-stats-downloads', explode( ',', $ids ), true ) ) {
+				return $order;
+			}
+		}
+
+		$normal          = ( isset( $order['normal'] ) && is_string( $order['normal'] ) ) ? $order['normal'] : '';
+		$order['normal'] = 'cresume-stats-downloads' . ( '' !== $normal ? ',' . $normal : '' );
+
+		return $order;
 	}
 
 	/**
@@ -99,13 +127,21 @@ class Cresume_Stats_Boxes {
 			return;
 		}
 
+		// Rows that line up by default (1.6.0, Fernando: «no hay dos iguales»):
+		// downloads and active installs open the page side by side at the same
+		// height (the downloads were a fixed card above the boxes until then),
+		// then translations and version adoption, which stats.js makes the same
+		// height when they sit side by side (initEqualBoxes()). The boxes whose
+		// length depends on the data or on a choice come after.
 		$boxes = array(
-			array( 'installs', esc_html__( 'Active installs', 'contributor-resume' ), 'normal', true ),
-			array( 'ratings', esc_html__( 'Ratings', 'contributor-resume' ), 'normal', true ),
+			array( 'downloads', esc_html__( 'Downloads per day', 'contributor-resume' ), 'normal', true ),
 			array( 'translations', esc_html__( 'Translations', 'contributor-resume' ), 'normal', true ),
+			array( 'ratings', esc_html__( 'Ratings', 'contributor-resume' ), 'normal', true ),
 			array( 'tags', esc_html__( 'Tag pages', 'contributor-resume' ), 'normal', ! $is_theme ),
-			array( 'positions', esc_html__( 'Search positions', 'contributor-resume' ), 'side', true ),
+			array( 'installs', esc_html__( 'Active installs', 'contributor-resume' ), 'side', true ),
 			array( 'versions', esc_html__( 'Version adoption', 'contributor-resume' ), 'side', ! $is_theme ),
+			array( 'competitors', esc_html__( 'Competitors', 'contributor-resume' ), 'side', true ),
+			array( 'positions', esc_html__( 'Search positions', 'contributor-resume' ), 'side', true ),
 			array( 'reviews', esc_html__( 'Latest reviews', 'contributor-resume' ), 'side', true ),
 		);
 

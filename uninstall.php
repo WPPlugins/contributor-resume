@@ -31,6 +31,16 @@ function cresume_uninstall_site() {
 	wp_clear_scheduled_hook( 'cresume_stats_mail' );
 	delete_option( 'cresume_stats_lock' );
 	delete_option( 'cresume_stats_mail_lock' );
+	delete_option( 'cresume_stats_rivals_lock' );
+
+	// The search of competitors (1.6.0) keeps each answer for 15 minutes:
+	// nothing worth keeping, so it goes even when the data is kept.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off bulk transient cleanup on uninstall; caching does not apply here.
+	$wpdb->query(
+		"DELETE FROM {$wpdb->options}
+		 WHERE option_name LIKE '\_transient\_cresume\_srch\_%'
+		 OR option_name LIKE '\_transient\_timeout\_cresume\_srch\_%'"
+	);
 
 	// Respect the "keep settings and cached data" choice.
 	if ( $keep ) {
@@ -51,8 +61,9 @@ function cresume_uninstall_site() {
 	);
 
 	// Stats module: its tables, its options (the last quick look at another
-	// author and its log included, the day the emails were last served and the
-	// WordPress version the compatibility events saw) and the widget, box and
+	// author and its log included, the day the emails were last served, the
+	// WordPress version the compatibility events saw and the competitors chosen
+	// for each plugin or theme) and the widget, box and
 	// email settings of every user on this site (user options carry the site
 	// prefix).
 	Cresume_Stats_Schema::drop();
@@ -62,6 +73,7 @@ function cresume_uninstall_site() {
 	delete_option( 'cresume_stats_peek_log' );
 	delete_option( 'cresume_stats_mail_day' );
 	delete_option( 'cresume_stats_wp_seen' );
+	delete_option( 'cresume_stats_rivals' );
 	delete_metadata( 'user', 0, $wpdb->get_blog_prefix() . 'cresume_stats_widget', '', true );
 	delete_metadata( 'user', 0, $wpdb->get_blog_prefix() . 'cresume_stats_boxes', '', true );
 	delete_metadata( 'user', 0, $wpdb->get_blog_prefix() . 'cresume_stats_mail', '', true );

@@ -227,6 +227,243 @@ class Cresume_Stats_Chart {
 	}
 
 	/**
+	 * Several series over the same days on a logarithmic axis (1.6.0, the
+	 * competitors view). Downloads of a big plugin and of a small one differ by
+	 * a hundred times or more, so a linear axis would flatten the small one.
+	 *
+	 * Two scales (Fernando, 6 Nov 2026: both, with a switch):
+	 * - `log`: the 7-day average of each series as it is.
+	 * - `index`: each series divided by the median of its first month (or its
+	 *   first third, when the period is shorter) times 100, so it compares the
+	 *   pace and not the size. The median and not the first day, because the
+	 *   first day may fall on the peak of a release.
+	 * Updates count as downloads, so the peaks are releases: the caller says so
+	 * in the title.
+	 *
+	 * @param array[] $series Each: label, values (Y-m-d => downloads), you (bool)
+	 *                        and color (index of the palette, 0-9; by default
+	 *                        its place in the list).
+	 * @param array   $args   title, scale ('log' or 'index'), average (bool),
+	 *                        hidden (bool, printed hidden for the switch) and
+	 *                        scale_label (the attribute the switch reads).
+	 */
+	public static function lines( array $series, array $args ) {
+		$args = wp_parse_args(
+			$args,
+			array(
+				'title'   => '',
+				'scale'   => 'log',
+				'average' => true,
+				'hidden'  => false,
+			)
+		);
+
+		$days = array();
+
+		foreach ( $series as $one ) {
+			foreach ( array_keys( (array) $one['values'] ) as $day ) {
+				$days[ $day ] = true;
+			}
+		}
+
+		$days = array_keys( $days );
+		sort( $days );
+		$n = count( $days );
+
+		if ( $n < 2 ) {
+			echo '<p class="cresume-chart-empty" data-scale-chart="' . esc_attr( $args['scale'] ) . '"' . ( $args['hidden'] ? ' hidden' : '' ) . '>' . esc_html__( 'Not enough data for a chart yet.', 'contributor-resume' ) . '</p>';
+			return;
+		}
+
+		$plots = array();
+
+		foreach ( $series as $index => $one ) {
+			$values = array();
+
+			foreach ( $days as $day ) {
+				$values[ $day ] = isset( $one['values'][ $day ] ) ? (float) $one['values'][ $day ] : 0.0;
+			}
+
+			$values = $args['average'] ? self::moving_average( $values ) : $values;
+
+			if ( 'index' === $args['scale'] ) {
+				$values = self::indexed( $values );
+			}
+
+			$plots[ $index ] = $values;
+		}
+
+		$all = array();
+
+		foreach ( $plots as $values ) {
+			foreach ( $values as $value ) {
+				if ( $value > 0 ) {
+					$all[] = $value;
+				}
+			}
+		}
+
+		if ( ! $all ) {
+			echo '<p class="cresume-chart-empty" data-scale-chart="' . esc_attr( $args['scale'] ) . '"' . ( $args['hidden'] ? ' hidden' : '' ) . '>' . esc_html__( 'Not enough data for a chart yet.', 'contributor-resume' ) . '</p>';
+			return;
+		}
+
+		$lo = (int) floor( log10( max( 1, min( $all ) ) ) );
+		$hi = (int) ceil( log10( max( $all ) ) );
+
+		if ( $hi <= $lo ) {
+			$hi = $lo + 1;
+		}
+
+		$width  = self::WIDTH;
+		$height = self::HEIGHT + 40;
+		$left   = 46;
+		$right  = 150;
+		$upper  = 14;
+		$bottom = 26;
+		$iw     = $width - $left - $right;
+		$ih     = $height - $upper - $bottom;
+
+		$x = function ( $i ) use ( $left, $iw, $n ) {
+			return $left + $i * $iw / ( $n - 1 );
+		};
+		$y = function ( $value ) use ( $upper, $ih, $lo, $hi ) {
+			$log = log10( max( pow( 10, $lo ), (float) $value ) );
+
+			return $upper + $ih - ( $log - $lo ) / ( $hi - $lo ) * $ih;
+		};
+
+		$ticks = array();
+
+		for ( $d = $lo; $d <= $hi; $d++ ) {
+			foreach ( array( 1, 3 ) as $m ) {
+				$value = $m * pow( 10, $d );
+
+				if ( $value >= pow( 10, $lo ) && $value <= pow( 10, $hi ) ) {
+					$ticks[] = $value;
+				}
+			}
+		}
+
+		// End labels, kept at least 13 px apart, top to bottom.
+		$ends = array();
+
+		foreach ( $plots as $index => $values ) {
+			$last           = end( $values );
+			$ends[ $index ] = array( $y( $last ), $last );
+		}
+
+		uasort(
+			$ends,
+			function ( $a, $b ) {
+				return $a[0] <=> $b[0];
+			}
+		);
+
+		$prev = null;
+
+		foreach ( $ends as $index => $end ) {
+			if ( null !== $prev && $end[0] - $prev < 13 ) {
+				$ends[ $index ][0] = $prev + 13;
+			}
+
+			$prev = $ends[ $index ][0];
+		}
+
+		$labels = self::x_labels( $days, $iw );
+		$id     = 'cresume-chart-' . ( ++self::$count );
+		?>
+		<figure class="cresume-chart cresume-chart--lines" data-scale-chart="<?php echo esc_attr( $args['scale'] ); ?>"<?php echo $args['hidden'] ? ' hidden' : ''; ?>>
+			<svg viewBox="0 0 <?php echo esc_attr( $width ); ?> <?php echo esc_attr( $height ); ?>" role="img" aria-labelledby="<?php echo esc_attr( $id ); ?>-title" preserveAspectRatio="xMidYMid meet" focusable="false">
+				<title id="<?php echo esc_attr( $id ); ?>-title"><?php echo esc_html( $args['title'] ); ?></title>
+				<?php foreach ( $ticks as $tick ) : ?>
+					<line class="<?php echo ( 'index' === $args['scale'] && 100 === (int) $tick ) ? 'cresume-chart-axis cresume-chart-base' : 'cresume-chart-grid'; ?>" x1="<?php echo esc_attr( self::num( $left ) ); ?>" x2="<?php echo esc_attr( self::num( $left + $iw ) ); ?>" y1="<?php echo esc_attr( self::num( $y( $tick ) ) ); ?>" y2="<?php echo esc_attr( self::num( $y( $tick ) ) ); ?>" />
+					<text class="cresume-chart-tick" x="<?php echo esc_attr( self::num( $left - 8 ) ); ?>" y="<?php echo esc_attr( self::num( $y( $tick ) + 4 ) ); ?>" text-anchor="end"><?php echo esc_html( self::tick_label( $tick ) ); ?></text>
+				<?php endforeach; ?>
+				<?php
+				foreach ( $plots as $index => $values ) :
+					$d = '';
+					$i = 0;
+
+					foreach ( $values as $value ) {
+						$d .= ( 0 === $i ? 'M' : 'L' ) . self::num( $x( $i ) ) . ' ' . self::num( $y( $value ) ) . ' ';
+						++$i;
+					}
+
+					$color = isset( $series[ $index ]['color'] ) ? (int) $series[ $index ]['color'] : $index;
+					$class = ! empty( $series[ $index ]['you'] ) ? 'cresume-chart-series cresume-chart-series--you' : 'cresume-chart-series cresume-chart-series--' . ( $color % 10 );
+					?>
+					<path class="<?php echo esc_attr( $class ); ?>" d="<?php echo esc_attr( $d ); ?>" />
+					<circle class="<?php echo esc_attr( $class ); ?> cresume-chart-series-dot" cx="<?php echo esc_attr( self::num( $x( $n - 1 ) ) ); ?>" cy="<?php echo esc_attr( self::num( $y( end( $values ) ) ) ); ?>" r="3" />
+					<text class="<?php echo esc_attr( $class ); ?> cresume-chart-series-label" x="<?php echo esc_attr( self::num( $x( $n - 1 ) + 8 ) ); ?>" y="<?php echo esc_attr( self::num( $ends[ $index ][0] + 4 ) ); ?>"><?php echo esc_html( $series[ $index ]['label'] . ' ' . number_format_i18n( round( $ends[ $index ][1] ) ) ); ?></text>
+				<?php endforeach; ?>
+				<?php foreach ( $labels as $index => $label ) : ?>
+					<text class="cresume-chart-tick" x="<?php echo esc_attr( self::num( $x( $index ) ) ); ?>" y="<?php echo esc_attr( self::num( $height - 6 ) ); ?>" text-anchor="<?php echo esc_attr( $label[1] ); ?>"><?php echo esc_html( $label[0] ); ?></text>
+				<?php endforeach; ?>
+			</svg>
+			<details class="cresume-chart-data">
+				<summary><?php esc_html_e( 'Data table', 'contributor-resume' ); ?></summary>
+				<div class="cresume-stats-scroll">
+					<table class="widefat striped">
+						<thead>
+							<tr>
+								<th scope="col"><?php esc_html_e( 'Date', 'contributor-resume' ); ?></th>
+								<?php foreach ( $series as $one ) : ?>
+									<th scope="col"><?php echo esc_html( $one['label'] ); ?></th>
+								<?php endforeach; ?>
+							</tr>
+						</thead>
+						<tbody>
+							<?php foreach ( array_reverse( $days ) as $day ) : ?>
+								<tr>
+									<td><?php echo esc_html( Cresume_Stats_Query::date( $day ) ); ?></td>
+									<?php foreach ( $series as $one ) : ?>
+										<td><?php echo isset( $one['values'][ $day ] ) ? esc_html( number_format_i18n( (int) $one['values'][ $day ] ) ) : '&mdash;'; ?></td>
+									<?php endforeach; ?>
+								</tr>
+							<?php endforeach; ?>
+						</tbody>
+					</table>
+				</div>
+			</details>
+		</figure>
+		<?php
+	}
+
+	/**
+	 * A series divided by the median of its first month (or its first third
+	 * when shorter) times 100. Pure; public so that the test harness can call
+	 * it. A series that is zero at the start stays at zero.
+	 *
+	 * @param array $values Key => value, in order.
+	 * @return array Key => index.
+	 */
+	public static function indexed( array $values ) {
+		$n     = count( $values );
+		$first = array_values( array_filter( array_slice( $values, 0, max( 1, min( 30, (int) floor( $n / 3 ) ) ) ), function ( $v ) { return $v > 0; } ) );
+
+		if ( ! $first ) {
+			return array_map(
+				function () {
+					return 0.0;
+				},
+				$values
+			);
+		}
+
+		sort( $first );
+		$m    = count( $first );
+		$base = 0 === $m % 2 ? ( $first[ $m / 2 - 1 ] + $first[ $m / 2 ] ) / 2 : $first[ (int) floor( $m / 2 ) ];
+
+		return array_map(
+			function ( $v ) use ( $base ) {
+				return $v * 100 / $base;
+			},
+			$values
+		);
+	}
+
+	/**
 	 * Step chart of readings (active installs): one reading per day, flat
 	 * between readings, because the figure only changes when WordPress.org
 	 * republishes it.

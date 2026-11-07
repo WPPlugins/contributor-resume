@@ -13,13 +13,21 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Six tables per site, created only when the stats module is enabled on
  * that site (never on plugin activation). Every `day` column is a UTC date.
  *
- * - items:         one row per plugin or theme the module knows about.
+ * - items:         one row per plugin or theme the module knows about: the
+ *                  author's (role 1), a competitor of one of them (role 2) or
+ *                  one that is neither any more (role 0).
  * - daily:         one row per item and day (downloads, installs, ratings…).
- * - keywords:      one row per search term (kind 1) or plugin tag (kind 2).
+ * - keywords:      one row per search term (kind 1) or plugin tag (kind 2),
+ *                  with the whole list of its last reading.
  * - keyword_items: which tracked items each keyword belongs to.
- * - rankings:      one row per keyword and day (positions, the top list and
- *                  the neighbours of each own position).
+ * - rankings:      one row per keyword and day (positions, the top list, the
+ *                  neighbours of each own position and the positions of the
+ *                  competitors).
  * - events:        what changed between two readings (Cresume_Stats_Events).
+ *
+ * Which competitors each item has is not here but in the option of
+ * Cresume_Stats_Rivals: «Delete the collected data» drops these tables, and a
+ * choice of the user is not collected data.
  */
 class Cresume_Stats_Schema {
 
@@ -34,10 +42,18 @@ class Cresume_Stats_Schema {
 	 *    NULL: their `support_resolved` is the figure of WordPress.org. They go
 	 *    last, where dbDelta() adds them to an existing table, so an upgraded
 	 *    table and a new one are the same.
+	 * 4: competitors (1.6.0). `items.role` may be 2, a competitor of an own
+	 *    item; `items.wporg_status` (0 listed, 1 closed, 2 not found),
+	 *    `items.closed_on` and `items.closed_reason` say whether WordPress.org
+	 *    still lists it; `rankings.rivals` keeps the positions of the
+	 *    competitors apart from `positions`, which every reader takes as own
+	 *    items; `keywords.listing` and `keywords.listed` keep the whole list of
+	 *    the last reading of a keyword. All of them last in their table and NULL
+	 *    for rows from before, like the columns of the v3.
 	 *
 	 * @var int
 	 */
-	const DB_VERSION = 3;
+	const DB_VERSION = 4;
 
 	/**
 	 * Option holding the installed schema version (per site).
@@ -119,6 +135,9 @@ reviews text,
 reviews_seen int(10) unsigned DEFAULT NULL,
 first_seen date DEFAULT NULL,
 last_seen date DEFAULT NULL,
+wporg_status tinyint(3) unsigned DEFAULT NULL,
+closed_on date DEFAULT NULL,
+closed_reason varchar(60) DEFAULT NULL,
 PRIMARY KEY  (id),
 UNIQUE KEY type_slug (type,slug),
 KEY role (role)
@@ -152,6 +171,8 @@ kind tinyint(3) unsigned NOT NULL DEFAULT 1,
 term varchar(191) NOT NULL DEFAULT '',
 label varchar(191) NOT NULL DEFAULT '',
 created datetime DEFAULT NULL,
+listing mediumtext,
+listed date DEFAULT NULL,
 PRIMARY KEY  (id),
 UNIQUE KEY type_kind_term (type,kind,term)
 ) {$collate};",
@@ -169,6 +190,7 @@ results int(10) unsigned DEFAULT NULL,
 positions text,
 top text,
 neighbors text,
+rivals text,
 PRIMARY KEY  (keyword_id,day),
 KEY day (day)
 ) {$collate};",

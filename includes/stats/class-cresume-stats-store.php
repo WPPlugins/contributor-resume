@@ -160,6 +160,186 @@ class Cresume_Stats_Store {
 	}
 
 	/**
+	 * Insert or update a competitor listed on WordPress.org and return its id.
+	 * A plugin or theme that is also the author's own keeps role 1: it is
+	 * already read as one of theirs (Cresume_Stats_Rivals leaves those out of
+	 * the competitors to read, so this only guards against a race).
+	 *
+	 * @param int    $type Type constant.
+	 * @param array  $item Normalized item (slug, name, icon, added, tags).
+	 * @param string $day  UTC day of the reading (Y-m-d).
+	 * @return int Item id (0 on failure).
+	 */
+	public static function upsert_rival_item( $type, array $item, $day ) {
+		global $wpdb;
+
+		$tags = wp_json_encode( (object) $item['tags'] );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table of this plugin; a write, nothing to cache.
+		$wpdb->query(
+			$wpdb->prepare(
+				"INSERT INTO {$wpdb->prefix}cresume_stats_items (type, slug, name, icon, role, added, tags, first_seen, last_seen, wporg_status)
+				VALUES (%d, %s, %s, %s, 2, NULLIF(%s, ''), %s, %s, %s, 0)
+				ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), name = %s, icon = %s, role = IF(role = 1, 1, 2), added = NULLIF(%s, ''), tags = %s, last_seen = %s, wporg_status = 0, closed_on = NULL, closed_reason = NULL",
+				$type,
+				$item['slug'],
+				$item['name'],
+				$item['icon'],
+				$item['added'],
+				$tags,
+				$day,
+				$day,
+				$item['name'],
+				$item['icon'],
+				$item['added'],
+				$tags,
+				$day
+			)
+		);
+
+		$id = (int) $wpdb->insert_id;
+
+		if ( ! $id ) {
+			$row = self::find_item( $type, $item['slug'] );
+			$id  = $row ? (int) $row->id : 0;
+		}
+
+		return $id;
+	}
+
+	/**
+	 * Record that WordPress.org no longer lists a competitor: closed (with the
+	 * day and the reason it gives) or not found. The row is created if the
+	 * competitor never had one, and keeps its name, icon and history if it had.
+	 *
+	 * @param int    $type      Type constant.
+	 * @param string $slug      Slug.
+	 * @param string $name      Name WordPress.org gives (the slug when none).
+	 * @param int    $status    1 closed, 2 not found.
+	 * @param string $closed_on Day it was closed (Y-m-d) or ''.
+	 * @param string $reason    Reason key (`security-issue`…) or ''.
+	 * @param string $day       UTC day of the reading (Y-m-d).
+	 * @return int Item id (0 on failure).
+	 */
+	public static function mark_rival_unlisted( $type, $slug, $name, $status, $closed_on, $reason, $day ) {
+		global $wpdb;
+
+		$status = 1 === (int) $status ? 1 : 2;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table of this plugin; a write, nothing to cache.
+		$wpdb->query(
+			$wpdb->prepare(
+				"INSERT INTO {$wpdb->prefix}cresume_stats_items (type, slug, name, role, first_seen, last_seen, wporg_status, closed_on, closed_reason)
+				VALUES (%d, %s, %s, 2, %s, %s, %d, NULLIF(%s, ''), NULLIF(%s, ''))
+				ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), name = IF(name = '', %s, name), role = IF(role = 1, 1, 2), wporg_status = %d, closed_on = NULLIF(%s, ''), closed_reason = NULLIF(%s, '')",
+				$type,
+				$slug,
+				$name,
+				$day,
+				$day,
+				$status,
+				$closed_on,
+				$reason,
+				$name,
+				$status,
+				$closed_on,
+				$reason
+			)
+		);
+
+		$id = (int) $wpdb->insert_id;
+
+		if ( ! $id ) {
+			$row = self::find_item( $type, $slug );
+			$id  = $row ? (int) $row->id : 0;
+		}
+
+		return $id;
+	}
+
+	/**
+	 * Competitors (role 2) of every type, or of one.
+	 *
+	 * @param int $type Type constant, or 0 for both.
+	 * @return object[]
+	 */
+	public static function rival_items( $type = 0 ) {
+		global $wpdb;
+
+		if ( $type ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table of this plugin; the collector needs the current list.
+			return (array) $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT id, type, slug, name, icon, role, wporg_status, closed_on, closed_reason, first_seen, last_seen FROM {$wpdb->prefix}cresume_stats_items WHERE role = 2 AND type = %d ORDER BY id",
+					$type
+				)
+			);
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table of this plugin; the collector needs the current list.
+		return (array) $wpdb->get_results(
+			"SELECT id, type, slug, name, icon, role, wporg_status, closed_on, closed_reason, first_seen, last_seen FROM {$wpdb->prefix}cresume_stats_items WHERE role = 2 ORDER BY id"
+		);
+	}
+
+	/**
+	 * Id and role of the items of a type, by slug: the author's and the
+	 * competitors. One query for every ranking of a request.
+	 *
+	 * @param int $type Type constant.
+	 * @return array slug => [id, role].
+	 */
+	public static function known_items_by_slug( $type ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table of this plugin; the collector needs the current list.
+		$rows = (array) $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT id, slug, role FROM {$wpdb->prefix}cresume_stats_items WHERE type = %d AND role IN (1, 2)",
+				$type
+			)
+		);
+
+		$map = array();
+
+		foreach ( $rows as $row ) {
+			$map[ (string) $row->slug ] = array( (int) $row->id, (int) $row->role );
+		}
+
+		return $map;
+	}
+
+	/**
+	 * Competitors that are nobody's competitor any more go back to role 0.
+	 * Their history stays, as with the author's items (demote_untracked()).
+	 *
+	 * @param int[] $keep Ids of the competitors still chosen.
+	 * @return int How many were released.
+	 */
+	public static function release_rivals( array $keep ) {
+		global $wpdb;
+
+		$keep     = array_fill_keys( array_map( 'intval', $keep ), true );
+		$released = 0;
+
+		foreach ( self::rival_items() as $row ) {
+			if ( isset( $keep[ (int) $row->id ] ) ) {
+				continue;
+			}
+
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table of this plugin; a write, nothing to cache.
+			$released += (int) $wpdb->query(
+				$wpdb->prepare(
+					"UPDATE {$wpdb->prefix}cresume_stats_items SET role = 0 WHERE id = %d AND role = 2",
+					(int) $row->id
+				)
+			);
+		}
+
+		return $released;
+	}
+
+	/**
 	 * Tracked items, all types.
 	 *
 	 * @return object[]
@@ -466,6 +646,24 @@ class Cresume_Stats_Store {
 		return (string) $wpdb->get_var(
 			$wpdb->prepare(
 				"SELECT MAX(day) FROM {$wpdb->prefix}cresume_stats_daily WHERE item_id = %d AND downloads IS NOT NULL",
+				$item_id
+			)
+		);
+	}
+
+	/**
+	 * Last day with version adoption for an item (competitors read it weekly).
+	 *
+	 * @param int $item_id Item id.
+	 * @return string Y-m-d, or '' when there is none yet.
+	 */
+	public static function last_versions_day( $item_id ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table of this plugin; the collector needs the current value.
+		return (string) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT MAX(day) FROM {$wpdb->prefix}cresume_stats_daily WHERE item_id = %d AND versions IS NOT NULL",
 				$item_id
 			)
 		);
@@ -809,27 +1007,180 @@ class Cresume_Stats_Store {
 	 * @param string $top        JSON list of [slug, installs].
 	 * @param string $neighbors  JSON object item_id => list of [position, slug, installs], the
 	 *                           entries around each own position, or '' for none.
+	 * @param string $rivals     JSON object item_id => position of the competitors of the
+	 *                           items this keyword belongs to (0 = not in the first 100),
+	 *                           or '' for none (1.6.0).
 	 */
-	public static function upsert_ranking( $keyword_id, $day, $results, $positions, $top, $neighbors = '' ) {
+	public static function upsert_ranking( $keyword_id, $day, $results, $positions, $top, $neighbors = '', $rivals = '' ) {
 		global $wpdb;
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table of this plugin; a write, nothing to cache.
 		$wpdb->query(
 			$wpdb->prepare(
-				"INSERT INTO {$wpdb->prefix}cresume_stats_rankings (keyword_id, day, results, positions, top, neighbors) VALUES (%d, %s, %d, %s, %s, NULLIF(%s, ''))
-				ON DUPLICATE KEY UPDATE results = %d, positions = %s, top = %s, neighbors = NULLIF(%s, '')",
+				"INSERT INTO {$wpdb->prefix}cresume_stats_rankings (keyword_id, day, results, positions, top, neighbors, rivals) VALUES (%d, %s, %d, %s, %s, NULLIF(%s, ''), NULLIF(%s, ''))
+				ON DUPLICATE KEY UPDATE results = %d, positions = %s, top = %s, neighbors = NULLIF(%s, ''), rivals = NULLIF(%s, '')",
 				$keyword_id,
 				$day,
 				$results,
 				$positions,
 				$top,
 				$neighbors,
+				$rivals,
 				$results,
 				$positions,
 				$top,
-				$neighbors
+				$neighbors,
+				$rivals
 			)
 		);
+	}
+
+	/**
+	 * Keep the whole list of the last reading of a keyword (up to 100 entries
+	 * of [slug, installs, updated, name]), replacing the one before. An empty list is
+	 * never written: the last good one stays.
+	 *
+	 * @param int    $keyword_id Keyword id.
+	 * @param string $day        UTC day of the reading (Y-m-d).
+	 * @param string $json       JSON list.
+	 */
+	public static function save_listing( $keyword_id, $day, $json ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table of this plugin; a write, nothing to cache.
+		$wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$wpdb->prefix}cresume_stats_keywords SET listing = %s, listed = %s WHERE id = %d",
+				$json,
+				$day,
+				$keyword_id
+			)
+		);
+	}
+
+	/**
+	 * The whole list of the last reading of a keyword.
+	 *
+	 * @param int $keyword_id Keyword id.
+	 * @return array ['day' => Y-m-d|'', 'list' => [[slug, installs, updated, name], …]].
+	 */
+	public static function keyword_listing( $keyword_id ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table of this plugin; read once per suggestion.
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT listing, listed FROM {$wpdb->prefix}cresume_stats_keywords WHERE id = %d",
+				$keyword_id
+			)
+		);
+
+		$list = $row ? json_decode( (string) $row->listing, true ) : null;
+
+		return array(
+			'day'  => $row && $row->listed ? (string) $row->listed : '',
+			'list' => is_array( $list ) ? $list : array(),
+		);
+	}
+
+	/**
+	 * The last ranking of a keyword: what the suggestions of competitors read
+	 * when the keyword has no whole list yet (readings from before 1.6.0).
+	 *
+	 * @param int $keyword_id Keyword id.
+	 * @return object|null day, positions, top, neighbors, rivals.
+	 */
+	public static function latest_ranking_row( $keyword_id ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table of this plugin; read once per suggestion.
+		return $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT day, positions, top, neighbors, rivals FROM {$wpdb->prefix}cresume_stats_rankings WHERE keyword_id = %d ORDER BY day DESC LIMIT 1",
+				$keyword_id
+			)
+		);
+	}
+
+	/**
+	 * The latest reading of one item (the last day with active installs).
+	 *
+	 * @param int $item_id Item id.
+	 * @return object|null
+	 */
+	public static function latest_reading( $item_id ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table of this plugin; one row for the competitors view.
+		return $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT item_id, day, installs, rating, num_ratings, support_threads, support_resolved, version, tested, last_updated FROM {$wpdb->prefix}cresume_stats_daily WHERE item_id = %d AND installs IS NOT NULL ORDER BY day DESC LIMIT 1",
+				$item_id
+			)
+		);
+	}
+
+	/**
+	 * Downloads of one item per day between two days (the competitors view).
+	 *
+	 * @param int    $item_id Item id.
+	 * @param string $from    First UTC day (Y-m-d).
+	 * @param string $to      Last UTC day (Y-m-d).
+	 * @return array Y-m-d => downloads, oldest first.
+	 */
+	public static function item_downloads( $item_id, $from, $to ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table of this plugin; cached by Cresume_Stats_Rival_Board.
+		$rows = (array) $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT day, downloads FROM {$wpdb->prefix}cresume_stats_daily WHERE item_id = %d AND downloads IS NOT NULL AND day >= %s AND day <= %s ORDER BY day",
+				$item_id,
+				$from,
+				$to
+			)
+		);
+
+		$out = array();
+
+		foreach ( $rows as $row ) {
+			$out[ (string) $row->day ] = (int) $row->downloads;
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Who passed an own item in its searches or tags since a day, from the
+	 * `overtaken` events: slug => the last day it happened.
+	 *
+	 * @param int    $item_id   Own item id.
+	 * @param string $since_day UTC day (Y-m-d).
+	 * @return array
+	 */
+	public static function overtaken_by( $item_id, $since_day ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table of this plugin; read once per suggestion.
+		$rows = (array) $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT day, data FROM {$wpdb->prefix}cresume_stats_events WHERE item_id = %d AND code = 'overtaken' AND day >= %s ORDER BY day DESC",
+				$item_id,
+				$since_day
+			)
+		);
+
+		$out = array();
+
+		foreach ( $rows as $row ) {
+			$data = json_decode( (string) $row->data, true );
+
+			if ( is_array( $data ) && isset( $data['slug'] ) && is_string( $data['slug'] ) && ! isset( $out[ $data['slug'] ] ) ) {
+				$out[ $data['slug'] ] = (string) $row->day;
+			}
+		}
+
+		return $out;
 	}
 
 	/*
@@ -1131,7 +1482,7 @@ class Cresume_Stats_Store {
 			$wpdb->prepare(
 				"UPDATE {$wpdb->prefix}cresume_stats_rankings r
 				INNER JOIN {$wpdb->prefix}cresume_stats_keywords k ON k.id = r.keyword_id
-				SET r.top = NULL, r.neighbors = NULL
+				SET r.top = NULL, r.neighbors = NULL, r.rivals = NULL
 				WHERE k.kind = 1 AND r.day < %s AND WEEKDAY(r.day) <> 0 AND r.top IS NOT NULL",
 				$before
 			)
@@ -1206,7 +1557,8 @@ class Cresume_Stats_Store {
 	 * the Stats screen. Same shape as events_after().
 	 *
 	 * What the screen lists is what an email would tell. The positions of a
-	 * keyword count only while it is attached to that item (events_count() and
+	 * keyword (also those of competitors, 1.6.0) count only while it is
+	 * attached to that item (events_count() and
 	 * this method apply the same rule in the query, so the pages add up to the
 	 * count; filtering the rows afterwards would leave short pages), and an
 	 * event of an item that is no longer tracked is left out.
@@ -1221,15 +1573,19 @@ class Cresume_Stats_Store {
 	 * @param int    $limit     Events per page (1 to 200).
 	 * @param int    $offset    Events to skip.
 	 * @param int    $item_id   One tracked item, or 0 for all of the type.
+	 * @param int[]  $quiet     Items whose overtakes are left out (1.6.0: the
+	 *                          ones with competitors, whose overtakes are told
+	 *                          as competitor alerts), or none.
 	 * @return array[] id, day, topic, code, item_id, keyword_id, data (array).
 	 */
-	public static function events_page( $type, $since_day, $topic, $limit, $offset, $item_id = 0 ) {
+	public static function events_page( $type, $since_day, $topic, $limit, $offset, $item_id = 0, array $quiet = array() ) {
 		global $wpdb;
 
 		$topic   = self::known_topic( $topic );
 		$limit   = max( 1, min( 200, (int) $limit ) );
 		$offset  = max( 0, (int) $offset );
 		$item_id = max( 0, (int) $item_id );
+		$quiet   = self::id_set( $quiet );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom tables of this plugin; the screen needs the current list.
 		$rows = $wpdb->get_results(
@@ -1239,7 +1595,8 @@ class Cresume_Stats_Store {
 				WHERE i.role = 1 AND i.type = %d AND e.day >= %s
 				AND ( %s = '' OR e.topic = %s )
 				AND ( %d = 0 OR e.item_id = %d )
-				AND ( e.topic NOT IN ('searches', 'tags') OR EXISTS ( SELECT 1 FROM {$wpdb->prefix}cresume_stats_keyword_items ki WHERE ki.keyword_id = e.keyword_id AND ki.item_id = e.item_id ) )
+				AND ( e.topic NOT IN ('searches', 'tags', 'competitors') OR ( e.topic = 'competitors' AND e.keyword_id = 0 ) OR EXISTS ( SELECT 1 FROM {$wpdb->prefix}cresume_stats_keyword_items ki WHERE ki.keyword_id = e.keyword_id AND ki.item_id = e.item_id ) )
+				AND ( %s = '' OR e.code NOT IN ('overtaken', 'overtook') OR FIND_IN_SET( e.item_id, %s ) = 0 )
 				ORDER BY e.day DESC, e.id DESC LIMIT %d OFFSET %d",
 				$type,
 				$since_day,
@@ -1247,6 +1604,8 @@ class Cresume_Stats_Store {
 				$topic,
 				$item_id,
 				$item_id,
+				$quiet,
+				$quiet,
 				$limit,
 				$offset
 			)
@@ -1262,13 +1621,15 @@ class Cresume_Stats_Store {
 	 * @param string $since_day First UTC day (Y-m-d) to include.
 	 * @param string $topic     One of Cresume_Stats_Events::TOPICS, or '' for all.
 	 * @param int    $item_id   One tracked item, or 0 for all of the type.
+	 * @param int[]  $quiet     Items whose overtakes are left out (see events_page()).
 	 * @return int
 	 */
-	public static function events_count( $type, $since_day, $topic, $item_id = 0 ) {
+	public static function events_count( $type, $since_day, $topic, $item_id = 0, array $quiet = array() ) {
 		global $wpdb;
 
 		$topic   = self::known_topic( $topic );
 		$item_id = max( 0, (int) $item_id );
+		$quiet   = self::id_set( $quiet );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom tables of this plugin; the screen needs the current count.
 		return (int) $wpdb->get_var(
@@ -1278,15 +1639,37 @@ class Cresume_Stats_Store {
 				WHERE i.role = 1 AND i.type = %d AND e.day >= %s
 				AND ( %s = '' OR e.topic = %s )
 				AND ( %d = 0 OR e.item_id = %d )
-				AND ( e.topic NOT IN ('searches', 'tags') OR EXISTS ( SELECT 1 FROM {$wpdb->prefix}cresume_stats_keyword_items ki WHERE ki.keyword_id = e.keyword_id AND ki.item_id = e.item_id ) )",
+				AND ( e.topic NOT IN ('searches', 'tags', 'competitors') OR ( e.topic = 'competitors' AND e.keyword_id = 0 ) OR EXISTS ( SELECT 1 FROM {$wpdb->prefix}cresume_stats_keyword_items ki WHERE ki.keyword_id = e.keyword_id AND ki.item_id = e.item_id ) )
+				AND ( %s = '' OR e.code NOT IN ('overtaken', 'overtook') OR FIND_IN_SET( e.item_id, %s ) = 0 )",
 				$type,
 				$since_day,
 				$topic,
 				$topic,
 				$item_id,
-				$item_id
+				$item_id,
+				$quiet,
+				$quiet
 			)
 		);
+	}
+
+	/**
+	 * Ids as the comma-separated list FIND_IN_SET() reads: positive integers
+	 * only, so the list travels as one placeholder and no SQL is built from it.
+	 *
+	 * @param array $ids Ids.
+	 * @return string '' for none.
+	 */
+	private static function id_set( array $ids ) {
+		$clean = array();
+
+		foreach ( $ids as $id ) {
+			if ( is_int( $id ) && $id > 0 ) {
+				$clean[ $id ] = $id;
+			}
+		}
+
+		return implode( ',', $clean );
 	}
 
 	/**
@@ -1476,5 +1859,159 @@ class Cresume_Stats_Store {
 				$day
 			)
 		);
+	}
+
+	/*
+	 * Competitors (1.6.0): what the detectors of Cresume_Stats_Events read.
+	 * Apart from the readers above, so that those never name a column of the
+	 * schema 4 (they also run when an update of the tables failed).
+	 */
+
+	/**
+	 * Every ranking of a day that has positions of competitors.
+	 *
+	 * @param string $day UTC day (Y-m-d).
+	 * @return object[] keyword_id, kind, type, positions, rivals.
+	 */
+	public static function rival_rankings_of_day( $day ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom tables of this plugin; the detector needs the current rows.
+		return (array) $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT r.keyword_id, k.kind, k.type, r.positions, r.rivals FROM {$wpdb->prefix}cresume_stats_rankings r
+				INNER JOIN {$wpdb->prefix}cresume_stats_keywords k ON k.id = r.keyword_id
+				WHERE r.day = %s AND r.rivals IS NOT NULL AND r.rivals <> ''
+				ORDER BY r.keyword_id",
+				$day
+			)
+		);
+	}
+
+	/**
+	 * The latest ranking before a day of every keyword, with the positions of
+	 * its competitors (NULL when that reading had none).
+	 *
+	 * @param string $day UTC day (Y-m-d): rankings before it count.
+	 * @return object[] keyword_id, day, positions, rivals.
+	 */
+	public static function previous_rival_rankings( $day ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table of this plugin; the detector needs the current rows.
+		return (array) $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT r.keyword_id, r.day, r.positions, r.rivals FROM {$wpdb->prefix}cresume_stats_rankings r
+				INNER JOIN (
+					SELECT r2.keyword_id, MAX(r2.day) AS last_day FROM {$wpdb->prefix}cresume_stats_rankings r2
+					WHERE r2.day < %s
+					GROUP BY r2.keyword_id
+				) m ON m.keyword_id = r.keyword_id AND m.last_day = r.day",
+				$day
+			)
+		);
+	}
+
+	/**
+	 * The latest reading before a day of every competitor and every own item
+	 * (an own item can be the competitor of another one), in one query.
+	 *
+	 * @param string $day UTC day (Y-m-d): readings before it count.
+	 * @return object[] item_id, day, installs, downloaded, rating, num_ratings, version, tested, last_updated.
+	 */
+	public static function previous_rival_readings( $day ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom tables of this plugin; the detector needs the current rows.
+		return (array) $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT d.item_id, d.day, d.installs, d.downloaded, d.rating, d.num_ratings, d.version, d.tested, d.last_updated FROM {$wpdb->prefix}cresume_stats_daily d
+				INNER JOIN (
+					SELECT d2.item_id, MAX(d2.day) AS last_day FROM {$wpdb->prefix}cresume_stats_daily d2
+					INNER JOIN {$wpdb->prefix}cresume_stats_items i ON i.id = d2.item_id
+					WHERE i.role IN (1, 2) AND d2.installs IS NOT NULL AND d2.day < %s
+					GROUP BY d2.item_id
+				) m ON m.item_id = d.item_id AND m.last_day = d.day",
+				$day
+			)
+		);
+	}
+
+	/**
+	 * The competitor alerts of keywords already stored on a day: a collection
+	 * repeated the same day reads the positions again, and the first answer
+	 * stays (see position_events_of_day()).
+	 *
+	 * @param string $day UTC day (Y-m-d).
+	 * @return object[] code, item_id, keyword_id.
+	 */
+	public static function competitor_events_of_day( $day ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table of this plugin; the detector needs the current rows.
+		return (array) $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT code, item_id, keyword_id FROM {$wpdb->prefix}cresume_stats_events WHERE day = %s AND topic = 'competitors' AND keyword_id > 0",
+				$day
+			)
+		);
+	}
+
+	/**
+	 * Whether an event of a topic and code exists for an item and a keyword,
+	 * any day it is kept.
+	 *
+	 * @param string $topic      Topic.
+	 * @param string $code       Code.
+	 * @param int    $item_id    Item id.
+	 * @param int    $keyword_id Keyword id.
+	 * @return bool
+	 */
+	public static function event_exists( $topic, $code, $item_id, $keyword_id ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table of this plugin; the detector needs the current answer.
+		$found = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT 1 FROM {$wpdb->prefix}cresume_stats_events WHERE topic = %s AND code = %s AND item_id = %d AND keyword_id = %d LIMIT 1",
+				$topic,
+				$code,
+				$item_id,
+				$keyword_id
+			)
+		);
+
+		return null !== $found;
+	}
+
+	/**
+	 * The data of the latest event of a topic and code about an item, any day
+	 * it is kept, or null.
+	 *
+	 * @param string $topic   Topic.
+	 * @param string $code    Code.
+	 * @param int    $item_id Item id.
+	 * @return array|null
+	 */
+	public static function last_event_data( $topic, $code, $item_id ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table of this plugin; the detector needs the current answer.
+		$json = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT data FROM {$wpdb->prefix}cresume_stats_events WHERE topic = %s AND code = %s AND item_id = %d ORDER BY id DESC LIMIT 1",
+				$topic,
+				$code,
+				$item_id
+			)
+		);
+
+		if ( null === $json ) {
+			return null;
+		}
+
+		$data = json_decode( (string) $json, true );
+
+		return is_array( $data ) ? $data : array();
 	}
 }

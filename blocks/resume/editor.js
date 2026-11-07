@@ -149,7 +149,7 @@
 						__( 'WordPress.org username', 'contributor-resume' ),
 						usernameState[ 0 ],
 						usernameState[ 1 ],
-						__( 'Leave empty to use the username from Settings → Contributor Résumé.', 'contributor-resume' )
+						__( 'Leave empty to use the username from the plugin settings.', 'contributor-resume' )
 					),
 					text(
 						__( 'GitHub username', 'contributor-resume' ),

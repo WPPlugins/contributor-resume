@@ -30,9 +30,11 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * Phases, each a list of units rebuilt from the database when it starts:
  * catalog (one per type) → items (downloads, versions, packs, locales in
- * progress, reviews, open support threads) → rankings (searches daily, tags
- * weekly) → close (a second read of the support forums that came back empty,
- * the events of the day, then the housekeeping).
+ * progress, reviews, open support threads) → rivals (the competitors chosen
+ * for each item, 1.6.0: one request per hundred of them) → rival_items (their
+ * downloads daily and their version adoption weekly) → rankings (searches
+ * daily, tags weekly) → close (a second read of the support forums that came
+ * back empty, the events of the day, then the housekeeping).
  * A failing unit goes back to the end of its phase, up to three attempts, and
  * is then recorded as failed for the day; the collection goes on without it.
  */
@@ -147,6 +149,14 @@ class Cresume_Stats_Collector {
 	 * @var array
 	 */
 	private static $own = array();
+
+	/**
+	 * Competitors of each tracked item by type, memoized for the rankings of
+	 * one request (Cresume_Stats_Rivals::map()).
+	 *
+	 * @var array
+	 */
+	private static $rivals = array();
 
 	/**
 	 * Register the cron callbacks.
@@ -586,6 +596,19 @@ class Cresume_Stats_Collector {
 				break;
 
 			case 'items':
+				$run['phase'] = 'rivals';
+				$run['queue'] = self::rival_units();
+				break;
+
+			case 'rivals':
+				// The competitors nobody has any more stop being read; their
+				// history stays.
+				Cresume_Stats_Rivals::release_unused();
+				$run['phase'] = 'rival_items';
+				$run['queue'] = self::rival_item_units( $run['day'] );
+				break;
+
+			case 'rival_items':
 				$run['phase'] = 'rankings';
 				$run['queue'] = self::ranking_units( $run['day'] );
 				break;
@@ -657,6 +680,66 @@ class Cresume_Stats_Collector {
 
 			if ( self::support_due( $item, $day ) ) {
 				$units[] = 'support:' . $id;
+			}
+		}
+
+		return $units;
+	}
+
+	/**
+	 * Units of the rivals phase: the competitors of the items tracked today, in
+	 * requests of Cresume_Stats_Fetcher::INFO_MAX slugs, per type
+	 * («rivalcat:<type>:<chunk>»).
+	 *
+	 * @return string[]
+	 */
+	private static function rival_units() {
+		$units = array();
+
+		foreach ( array( Cresume_Stats_Store::TYPE_PLUGIN, Cresume_Stats_Store::TYPE_THEME ) as $type ) {
+			$chunks = self::rival_chunks( count( Cresume_Stats_Rivals::slugs_to_collect( $type ) ) );
+
+			for ( $chunk = 0; $chunk < $chunks; $chunk++ ) {
+				$units[] = 'rivalcat:' . $type . ':' . $chunk;
+			}
+		}
+
+		return $units;
+	}
+
+	/**
+	 * Requests needed to read a number of competitors. Pure; public so that
+	 * the test harness can call it.
+	 *
+	 * @param int $count Competitors of one type.
+	 * @return int
+	 */
+	public static function rival_chunks( $count ) {
+		return (int) ceil( max( 0, (int) $count ) / Cresume_Stats_Fetcher::INFO_MAX );
+	}
+
+	/**
+	 * Units of the rival_items phase: downloads of every competitor WordPress.org
+	 * still lists, and the version adoption of the plugins among them once a
+	 * week. Nothing else: no language packs, translations, reviews or forums.
+	 *
+	 * @param string $day UTC day (Y-m-d).
+	 * @return string[]
+	 */
+	private static function rival_item_units( $day ) {
+		$units = array();
+
+		foreach ( Cresume_Stats_Store::rival_items() as $item ) {
+			// Closed or not found: nothing more to read.
+			if ( null !== $item->wporg_status && 0 !== (int) $item->wporg_status ) {
+				continue;
+			}
+
+			$id      = (int) $item->id;
+			$units[] = 'downloads:' . $id;
+
+			if ( Cresume_Stats_Store::TYPE_PLUGIN === (int) $item->type && self::weekly_due( $id, $day, Cresume_Stats_Store::last_versions_day( $id ) ) ) {
+				$units[] = 'versions:' . $id;
 			}
 		}
 
@@ -802,6 +885,12 @@ class Cresume_Stats_Collector {
 			return self::unit_catalog( $id, $run );
 		}
 
+		if ( 'rivalcat' === $kind ) {
+			$bits = explode( ':', isset( $parts[1] ) ? $parts[1] : '', 2 );
+
+			return self::unit_rivalcat( absint( $bits[0] ), isset( $bits[1] ) ? absint( $bits[1] ) : 0, $run );
+		}
+
 		if ( 'rank' === $kind ) {
 			return self::unit_rank( $id, $run['day'] );
 		}
@@ -817,9 +906,11 @@ class Cresume_Stats_Collector {
 		}
 
 		$item = Cresume_Stats_Store::item( $id );
+		$role = $item ? (int) $item->role : 0;
 
 		// The item stopped being tracked since the phase started: nothing to do.
-		if ( ! $item || 1 !== (int) $item->role ) {
+		// A competitor (role 2) only has its downloads and versions read.
+		if ( ! $item || ( 1 !== $role && ! ( 2 === $role && in_array( $kind, array( 'downloads', 'versions' ), true ) ) ) ) {
 			return true;
 		}
 
@@ -980,6 +1071,121 @@ class Cresume_Stats_Collector {
 			'found'   => (int) $result['total'],
 			'tracked' => count( $tracked ),
 		);
+
+		return true;
+	}
+
+	/**
+	 * One request of competitors: their reading of the day, or their status
+	 * when WordPress.org no longer lists them.
+	 *
+	 * @param int   $type  Type constant.
+	 * @param int   $chunk Which hundred of slugs_to_collect().
+	 * @param array $run   Run state.
+	 * @return true|WP_Error
+	 */
+	private static function unit_rivalcat( $type, $chunk, array &$run ) {
+		$type  = Cresume_Stats_Store::TYPE_THEME === $type ? Cresume_Stats_Store::TYPE_THEME : Cresume_Stats_Store::TYPE_PLUGIN;
+		$slugs = array_slice( Cresume_Stats_Rivals::slugs_to_collect( $type ), $chunk * Cresume_Stats_Fetcher::INFO_MAX, Cresume_Stats_Fetcher::INFO_MAX );
+
+		// The list got shorter since the phase started.
+		if ( ! $slugs ) {
+			return true;
+		}
+
+		$answer = self::fetcher()->info( $type, $slugs );
+
+		if ( is_wp_error( $answer ) ) {
+			return $answer;
+		}
+
+		foreach ( $answer as $slug => $info ) {
+			self::store_rival( $type, (string) $slug, $info, $run['day'] );
+		}
+
+		return true;
+	}
+
+	/**
+	 * Write what WordPress.org said about one competitor.
+	 *
+	 * @param int    $type Type constant.
+	 * @param string $slug Slug.
+	 * @param array  $info Entry of Cresume_Stats_Fetcher::info().
+	 * @param string $day  UTC day (Y-m-d).
+	 * @return int Item id (0 on failure).
+	 */
+	private static function store_rival( $type, $slug, array $info, $day ) {
+		if ( 0 === $info['status'] && is_array( $info['item'] ) ) {
+			$id = Cresume_Stats_Store::upsert_rival_item( $type, $info['item'], $day );
+
+			if ( $id ) {
+				Cresume_Stats_Store::upsert_reading( $id, $day, $info['item']['reading'] );
+			}
+
+			return $id;
+		}
+
+		return Cresume_Stats_Store::mark_rival_unlisted( $type, $slug, $info['name'], $info['status'], $info['closed_on'], $info['reason'], $day );
+	}
+
+	/**
+	 * Read a competitor right after it is added (admin or WP-CLI), so its
+	 * figures and its two years of downloads show without waiting for the next
+	 * collection. One competitor per call; its positions come with the next
+	 * reading of the keywords.
+	 *
+	 * @param int        $type Type constant.
+	 * @param string     $slug Competitor slug.
+	 * @param array|null $info Its entry of Cresume_Stats_Fetcher::info(), when the
+	 *                         caller already has it (Cresume_Stats_Rivals::add()).
+	 * @return true|WP_Error
+	 */
+	public static function rival_now( $type, $slug, $info = null ) {
+		if ( ! Cresume_Stats::enabled() || ! Cresume_Stats_Schema::is_current() ) {
+			return new WP_Error( 'cresume_stats_off', __( 'Stats are off or their tables are not ready.', 'contributor-resume' ) );
+		}
+
+		$type = Cresume_Stats_Store::TYPE_THEME === (int) $type ? Cresume_Stats_Store::TYPE_THEME : Cresume_Stats_Store::TYPE_PLUGIN;
+		$day  = gmdate( 'Y-m-d' );
+
+		$existing = Cresume_Stats_Store::find_item( $type, $slug );
+
+		// One of the author's own: the collection already reads it.
+		if ( $existing && 1 === (int) $existing->role ) {
+			return true;
+		}
+
+		if ( ! is_array( $info ) ) {
+			$answer = self::fetcher()->info( $type, array( $slug ) );
+
+			if ( is_wp_error( $answer ) ) {
+				return $answer;
+			}
+
+			if ( ! isset( $answer[ $slug ] ) ) {
+				return new WP_Error( 'cresume_bad_payload', __( 'WordPress.org returned an unexpected response.', 'contributor-resume' ) );
+			}
+
+			$info = $answer[ $slug ];
+		}
+
+		$id = self::store_rival( $type, $slug, $info, $day );
+
+		if ( $id && 0 === $info['status'] ) {
+			$item = Cresume_Stats_Store::item( $id );
+
+			if ( $item ) {
+				$result = self::unit_downloads( $item, $day );
+
+				if ( is_wp_error( $result ) ) {
+					return $result;
+				}
+			}
+		}
+
+		self::$rivals = array();
+		Cresume_Stats_Store::touch();
 
 		return true;
 	}
@@ -1197,10 +1403,20 @@ class Cresume_Stats_Collector {
 			}
 		}
 
-		// One query gives the position of every tracked item of the author.
+		if ( ! isset( self::$rivals[ $type ] ) ) {
+			self::$rivals[ $type ] = Cresume_Stats_Rivals::map( $type );
+		}
+
+		// One query gives the position of every tracked item of the author, and
+		// of every competitor.
 		$positions = array();
+		$at        = array();
 
 		foreach ( $listing['list'] as $index => $entry ) {
+			if ( ! isset( $at[ $entry[0] ] ) ) {
+				$at[ $entry[0] ] = $index + 1;
+			}
+
 			if ( isset( self::$own[ $type ][ $entry[0] ] ) ) {
 				$positions[ self::$own[ $type ][ $entry[0] ] ] = $index + 1;
 			}
@@ -1209,16 +1425,34 @@ class Cresume_Stats_Collector {
 		// Items this keyword belongs to but that are not in the first 100. An
 		// empty list says nothing about them (WordPress.org failing, or a search
 		// without results): no position is stored for that day, so it is never
-		// read as «left the first 100» and then as «came back».
+		// read as «left the first 100» and then as «came back». The same goes for
+		// their competitors, which are kept apart from `positions`: every reader
+		// of that column takes its items as the author's.
+		$rivals = array();
+
 		if ( $listing['list'] ) {
 			foreach ( Cresume_Stats_Store::keyword_item_ids( $keyword_id ) as $item_id ) {
 				if ( ! isset( $positions[ $item_id ] ) ) {
 					$positions[ $item_id ] = 0;
 				}
+
+				if ( ! empty( self::$rivals[ $type ][ $item_id ] ) ) {
+					foreach ( self::$rivals[ $type ][ $item_id ] as $rival_id => $slug ) {
+						$rivals[ $rival_id ] = isset( $at[ $slug ] ) ? $at[ $slug ] : 0;
+					}
+				}
 			}
+
+			Cresume_Stats_Store::save_listing( $keyword_id, $day, (string) wp_json_encode( $listing['list'] ) );
 		}
 
-		$top = array_slice( $listing['list'], 0, $is_tag ? self::TOP_TAG : self::TOP_SEARCH );
+		// The top keeps its [slug, installs] shape: the day of the last update is
+		// only for the whole list of the last reading.
+		$top = array();
+
+		foreach ( array_slice( $listing['list'], 0, $is_tag ? self::TOP_TAG : self::TOP_SEARCH ) as $entry ) {
+			$top[] = array( $entry[0], $entry[1] );
+		}
 
 		// The entries around each own position, from the same 100 results.
 		$neighbors = array();
@@ -1237,7 +1471,8 @@ class Cresume_Stats_Collector {
 			$listing['results'],
 			(string) wp_json_encode( (object) $positions ),
 			(string) wp_json_encode( $top ),
-			$neighbors ? (string) wp_json_encode( (object) $neighbors ) : ''
+			$neighbors ? (string) wp_json_encode( (object) $neighbors ) : '',
+			$rivals ? (string) wp_json_encode( (object) $rivals ) : ''
 		);
 
 		return true;
@@ -1273,11 +1508,12 @@ class Cresume_Stats_Collector {
 	 * @param int[] $keyword_ids Keyword ids.
 	 */
 	public static function rank_now( array $keyword_ids ) {
-		if ( ! Cresume_Stats::enabled() ) {
+		if ( ! Cresume_Stats::enabled() || ! Cresume_Stats_Schema::is_current() ) {
 			return;
 		}
 
-		self::$own = array();
+		self::$own    = array();
+		self::$rivals = array();
 		$day       = gmdate( 'Y-m-d' );
 
 		foreach ( $keyword_ids as $keyword_id ) {
@@ -1359,11 +1595,13 @@ class Cresume_Stats_Collector {
 	 */
 	public static function phase_label( $phase ) {
 		$labels = array(
-			'catalog'  => __( 'Reading your plugins and themes', 'contributor-resume' ),
-			'items'    => __( 'Downloads, versions, translations and reviews', 'contributor-resume' ),
-			'rankings' => __( 'Search positions and tags', 'contributor-resume' ),
-			'close'    => __( 'Finishing', 'contributor-resume' ),
-			'done'     => __( 'Done', 'contributor-resume' ),
+			'catalog'     => __( 'Reading your plugins and themes', 'contributor-resume' ),
+			'items'       => __( 'Downloads, versions, translations and reviews', 'contributor-resume' ),
+			'rivals'      => __( 'Reading your competitors', 'contributor-resume' ),
+			'rival_items' => __( 'Downloads and versions of your competitors', 'contributor-resume' ),
+			'rankings'    => __( 'Search positions and tags', 'contributor-resume' ),
+			'close'       => __( 'Finishing', 'contributor-resume' ),
+			'done'        => __( 'Done', 'contributor-resume' ),
 		);
 
 		return isset( $labels[ $phase ] ) ? $labels[ $phase ] : '';

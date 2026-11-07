@@ -11,7 +11,10 @@
  * Builds no HTML: server data only ever lands in textContent, in the
  * value/max of the <progress> element and in numeric SVG attributes. The
  * keyword chips are drawn by core's tags box (wp-admin/js/tags-box.js), which
- * uses .text() for them.
+ * uses .text() for them. The one exception is the search of competitors
+ * (1.6.0): it inserts the results as the server drew and escaped them
+ * (Cresume_Stats_View::search_results()), the same HTML the page prints
+ * without JavaScript, and adds nothing of its own to it.
  */
 ( function () {
 	'use strict';
@@ -217,6 +220,63 @@
 		if ( window.postboxes && window.pagenow && document.getElementById( 'cresume-stats-boxes' ) ) {
 			window.postboxes.add_postbox_toggles( window.pagenow );
 		}
+
+		initEqualBoxes();
+	}
+
+	/**
+	 * Translations and version adoption the same height when they sit side by
+	 * side (Fernando, 7 Nov 2026): neither changes with the data, and the taller
+	 * one sets the height, so no box gets space it does not need beyond its
+	 * neighbour's. Measured again when a box is moved, folded or the window
+	 * changes width (the description of translations wraps).
+	 */
+	function initEqualBoxes() {
+		var pair = [ 'cresume-stats-translations', 'cresume-stats-versions' ];
+		var $ = window.jQuery;
+		var timer = null;
+
+		function inside( id ) {
+			var box = document.getElementById( id );
+
+			return box && ! box.classList.contains( 'closed' ) && ! box.classList.contains( 'hide-if-js' ) && box.offsetParent ? box.querySelector( '.inside' ) : null;
+		}
+
+		function equalize() {
+			var a = inside( pair[ 0 ] );
+			var b = inside( pair[ 1 ] );
+
+			[ a, b ].forEach( function ( el ) {
+				if ( el ) {
+					el.style.minHeight = '';
+				}
+			} );
+
+			if ( ! a || ! b || Math.abs( a.getBoundingClientRect().top - b.getBoundingClientRect().top ) > 2 ) {
+				return;
+			}
+
+			var tallest = Math.max( a.offsetHeight, b.offsetHeight );
+
+			a.style.boxSizing = b.style.boxSizing = 'border-box';
+			a.style.minHeight = b.style.minHeight = tallest + 'px';
+		}
+
+		function later() {
+			window.clearTimeout( timer );
+			timer = window.setTimeout( equalize, 120 );
+		}
+
+		if ( ! document.getElementById( pair[ 0 ] ) || ! document.getElementById( pair[ 1 ] ) ) {
+			return;
+		}
+
+		equalize();
+		window.addEventListener( 'resize', later );
+
+		if ( $ ) {
+			$( document ).on( 'postbox-toggled postbox-moved postboxes-columnchange', later );
+		}
 	}
 
 	/**
@@ -328,12 +388,56 @@
 
 	/**
 	 * Controls that act on their own: another plugin or theme on its page, the
-	 * plugin or theme of the Keywords and Alerts lists, and «Top 10 only» in
-	 * Keywords. Choosing applies it, so their button is only for when scripts
+	 * plugin or theme of the Keywords, Alerts and Competitors views, and «Top
+	 * 10 only» in Keywords. Choosing applies it, so their button is only for when scripts
 	 * are off (core hides it, .hide-if-js).
 	 */
+	function initScale() {
+		var group = document.querySelector( '.cresume-stats-scale' );
+		var cookie = cfg.cookie || {};
+
+		if ( ! group ) {
+			return;
+		}
+
+		/**
+		 * Show the chart and the note of one scale, and remember it in the
+		 * cookie of the view (the server reads `scale` through an allowlist).
+		 */
+		function choose( scale ) {
+			var wrap = document.querySelector( '.cresume-stats-wrap[data-prefs]' );
+
+			Array.prototype.forEach.call( group.querySelectorAll( 'button[data-scale]' ), function ( button ) {
+				button.setAttribute( 'aria-pressed', button.getAttribute( 'data-scale' ) === scale ? 'true' : 'false' );
+			} );
+
+			Array.prototype.forEach.call( document.querySelectorAll( '[data-scale-chart], [data-scale-note]' ), function ( node ) {
+				node.hidden = ( node.getAttribute( 'data-scale-chart' ) || node.getAttribute( 'data-scale-note' ) ) !== scale;
+			} );
+
+			if ( wrap && cookie.name ) {
+				var pairs = wrap.getAttribute( 'data-prefs' ).split( ';' ).filter( function ( pair ) {
+					return pair && 0 !== pair.indexOf( 'scale=' );
+				} );
+
+				pairs.push( 'scale=' + scale );
+				wrap.setAttribute( 'data-prefs', pairs.join( ';' ) );
+				document.cookie = cookie.name + '=' + encodeURIComponent( wrap.getAttribute( 'data-prefs' ) ) +
+					'; path=' + ( cookie.path || '/' ) +
+					'; max-age=31536000; SameSite=Lax' +
+					( 'https:' === window.location.protocol ? '; Secure' : '' );
+			}
+		}
+
+		Array.prototype.forEach.call( group.querySelectorAll( 'button[data-scale]' ), function ( button ) {
+			button.addEventListener( 'click', function () {
+				choose( button.getAttribute( 'data-scale' ) );
+			} );
+		} );
+	}
+
 	function initSwitcher() {
-		[ 'cresume-stats-item-switch', 'cresume-stats-kwitem', 'cresume-stats-evitem' ].forEach( function ( id ) {
+		[ 'cresume-stats-item-switch', 'cresume-stats-kwitem', 'cresume-stats-evitem', 'cresume-stats-rivitem' ].forEach( function ( id ) {
 			autoSubmit( document.getElementById( id ) );
 		} );
 
@@ -397,10 +501,122 @@
 		} );
 	}
 
+	/**
+	 * Search WordPress.org while a competitor is typed (1.6.0). Without
+	 * JavaScript the form is a GET of the same view and Enter shows the
+	 * results; here the text is sent after a pause, an older request is
+	 * cancelled, and Enter searches at once without leaving the page.
+	 */
+	function initRivalSearch() {
+		var form = document.querySelector( '.cresume-stats-rival-search' );
+		var input = form ? form.querySelector( 'input[name="rq"]' ) : null;
+		var results = document.getElementById( 'cresume-stats-rival-results' );
+		var status = document.getElementById( 'cresume-stats-rival-status' );
+		var min;
+		var timer = null;
+		var controller = null;
+		var last;
+
+		if ( ! form || ! input || ! results || ! status || ! cfg.rivalNonce || ! window.fetch ) {
+			return;
+		}
+
+		min = parseInt( form.getAttribute( 'data-min' ), 10 ) || 2;
+		last = input.value.trim();
+
+		function clear() {
+			while ( results.firstChild ) {
+				results.removeChild( results.firstChild );
+			}
+		}
+
+		function run( text ) {
+			var body;
+
+			if ( controller ) {
+				controller.abort();
+				controller = null;
+			}
+
+			if ( text.length < min ) {
+				clear();
+				status.textContent = '';
+
+				return;
+			}
+
+			body = new window.FormData();
+			body.append( 'action', 'cresume_stats_rival_search' );
+			body.append( 'nonce', cfg.rivalNonce );
+			body.append( 'item', form.getAttribute( 'data-item' ) || '' );
+			body.append( 'rq', text );
+
+			controller = window.AbortController ? new window.AbortController() : null;
+			status.textContent = i18n.searching || '';
+			results.setAttribute( 'aria-busy', 'true' );
+
+			window
+				.fetch( cfg.ajaxUrl, {
+					method: 'POST',
+					credentials: 'same-origin',
+					body: body,
+					signal: controller ? controller.signal : undefined,
+				} )
+				.then( function ( response ) {
+					return response.json();
+				} )
+				.then( function ( data ) {
+					results.removeAttribute( 'aria-busy' );
+
+					if ( ! data || ! data.success || ! data.data ) {
+						status.textContent = data && data.data && data.data.message ? String( data.data.message ) : i18n.failed || '';
+
+						return;
+					}
+
+					// HTML drawn and escaped by Cresume_Stats_View::search_results().
+					results.innerHTML = String( data.data.html || '' );
+					status.textContent = String( data.data.status || '' );
+				} )
+				.catch( function ( error ) {
+					if ( error && 'AbortError' === error.name ) {
+						return;
+					}
+
+					results.removeAttribute( 'aria-busy' );
+					status.textContent = i18n.failed || '';
+				} );
+		}
+
+		input.addEventListener( 'input', function () {
+			var text = input.value.trim();
+
+			window.clearTimeout( timer );
+
+			if ( text === last ) {
+				return;
+			}
+
+			last = text;
+			timer = window.setTimeout( function () {
+				run( text );
+			}, 350 );
+		} );
+
+		form.addEventListener( 'submit', function ( event ) {
+			event.preventDefault();
+			window.clearTimeout( timer );
+			last = input.value.trim();
+			run( last );
+		} );
+	}
+
 	initPrefs();
 	initKeywordBox();
 	initProgress();
 	initBoxes();
 	initChartTips();
 	initSwitcher();
+	initScale();
+	initRivalSearch();
 }() );

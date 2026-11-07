@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name:       Contributor Résumé and Insights
+ * Plugin Name:       Contributor Résumé, Rank and Competitor Tracker
  * Plugin URI:        https://servicios.ayudawp.com
- * Description:       Your WordPress.org contributor résumé in one always-current block, plus plugin analytics and keyword rank tracking for your plugins and themes.
- * Version:           1.5.4
+ * Description:       Analytics, keyword rank tracking and competitor tracking for your WordPress.org plugins and themes, plus a contributor résumé that stays current.
+ * Version:           1.6.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Fernando Tellado
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Plugin constants.
-define( 'CRESUME_VERSION', '1.5.4' );
+define( 'CRESUME_VERSION', '1.6.0' );
 
 // Bump to invalidate every cache entry at once (envelope or data shape changes).
 // 2: 1.1.0 — new sections (community/events/favorites), fixed translations
@@ -55,7 +55,7 @@ if ( ! cresume_meets_requirements() ) {
  */
 function cresume_requirements_notice() {
 	echo '<div class="notice notice-error"><p>' .
-		esc_html__( 'Contributor Résumé requires PHP 7.4+ and WordPress 6.2+.', 'contributor-resume' ) .
+		esc_html__( 'Contributor Résumé, Rank and Competitor Tracker requires PHP 7.4+ and WordPress 6.2+.', 'contributor-resume' ) .
 		'</p></div>';
 }
 
@@ -95,6 +95,8 @@ require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-store.php';
 require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-lock.php';
 require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-fetcher.php';
 require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-keywords.php';
+require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-rivals.php';
+require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-rival-board.php';
 require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-events.php';
 require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-collector.php';
 require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-peek.php';
@@ -133,4 +135,5 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-cli.php';
 	WP_CLI::add_command( 'cresume', 'Cresume_CLI' );
 	WP_CLI::add_command( 'cresume stats', 'Cresume_Stats_CLI' );
+	WP_CLI::add_command( 'cresume stats competitors', 'Cresume_Stats_Competitors_CLI' );
 }

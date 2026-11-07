@@ -39,6 +39,14 @@ if ( ! defined( 'ABSPATH' ) ) {
  *                  listed_out, up, down, overtaken, overtook.
  * - tags:          page1_in, page1_out, listed_in, listed_out, page_up,
  *                  page_down, up, down, overtaken, overtook.
+ * - competitors:   (1.6.0) passed_<id>, behind_<id>, top10in_<id>,
+ *                  top10out_<id>, ranks_<id> (with a keyword), and
+ *                  release_<id>, tested_<id>, tier_<id>, rating_<id>,
+ *                  spike_<id>, stale_<id>, closed_<id> (without one). The
+ *                  event belongs to the own item and the id is the
+ *                  competitor's, so two competitors that move the same day do
+ *                  not share a unique key, and a competitor of two own items
+ *                  gives one event for each (each line says whose it is).
  */
 class Cresume_Stats_Events {
 
@@ -47,7 +55,7 @@ class Cresume_Stats_Events {
 	 *
 	 * @var string[]
 	 */
-	const TOPICS = array( 'downloads', 'installs', 'searches', 'tags', 'reviews', 'rating', 'support', 'compatibility' );
+	const TOPICS = array( 'downloads', 'installs', 'searches', 'tags', 'reviews', 'rating', 'support', 'compatibility', 'competitors' );
 
 	/**
 	 * Places a position must move to be stored as a jump.
@@ -84,6 +92,28 @@ class Cresume_Stats_Events {
 	const TAG_PAGE = 20;
 
 	/**
+	 * Competitors: the downloads of the last 7 days against the median day of
+	 * the 28 before (a release in those 7 days, or in the 3 before them, while
+	 * the sites still update, is not a jump), and the months without an update
+	 * that are told.
+	 */
+	const SPIKE_FACTOR = 2;
+	const SPIKE_DAYS   = 7;
+	const SPIKE_BASE   = 28;
+	const SPIKE_SETTLE = 3;
+	const STALE_MONTHS = array(
+		12 => 365,
+		6  => 182,
+	);
+
+	/**
+	 * Value of `items.wporg_status` for a plugin or theme WordPress.org closed.
+	 *
+	 * @var int
+	 */
+	const CLOSED = 1;
+
+	/**
 	 * Find what changed in the collection of a day and store it.
 	 *
 	 * Never throws: a failure comes back as WP_Error and the collector retries
@@ -113,6 +143,9 @@ class Cresume_Stats_Events {
 			},
 			function () use ( $day, &$events ) {
 				self::detect_positions( $day, $events );
+			},
+			function () use ( $day, &$events ) {
+				self::detect_rivals( $day, $events );
 			},
 		);
 
@@ -372,6 +405,146 @@ class Cresume_Stats_Events {
 		}
 
 		return array_values( array_filter( $found ) );
+	}
+
+	/**
+	 * Whether a competitor passed the own item in a keyword, or the own item
+	 * passed it, between two readings. Pure. «Above» is a better place, and a
+	 * competitor outside the first 100 is below. The own item has to be in the
+	 * first 100 in both readings: when it enters or leaves, that is its own
+	 * alert (listed_in, listed_out), not a duel.
+	 *
+	 * @param int $from  Place of the own item before.
+	 * @param int $to    Place of the own item now.
+	 * @param int $rfrom Place of the competitor before (0 = not in the first 100).
+	 * @param int $rto   Place of the competitor now (0 = not in the first 100).
+	 * @return string 'passed' (the competitor is above now), 'behind' (it is
+	 *                below now) or ''.
+	 */
+	public static function cross_code( $from, $to, $rfrom, $rto ) {
+		$from  = (int) $from;
+		$to    = (int) $to;
+		$rfrom = max( 0, (int) $rfrom );
+		$rto   = max( 0, (int) $rto );
+
+		if ( $from < 1 || $to < 1 ) {
+			return '';
+		}
+
+		$was = $rfrom > 0 && $rfrom < $from;
+		$is  = $rto > 0 && $rto < $to;
+
+		if ( ! $was && $is ) {
+			return 'passed';
+		}
+
+		return ( $was && ! $is ) ? 'behind' : '';
+	}
+
+	/**
+	 * How a competitor moved in a keyword, whatever the own item did. Pure.
+	 * Entering or leaving the top 10 is only for searches (a tag page lists
+	 * 20); entering the first 100 is for both, and the detector tells it only
+	 * the first time (see detect_rival_positions()).
+	 *
+	 * @param bool $is_search Whether the keyword is a search.
+	 * @param int  $rfrom     Place before (0 = not in the first 100).
+	 * @param int  $rto       Place now (0 = not in the first 100).
+	 * @return string 'top10in', 'top10out', 'ranks' or ''.
+	 */
+	public static function rival_move_code( $is_search, $rfrom, $rto ) {
+		$rfrom   = max( 0, (int) $rfrom );
+		$rto     = max( 0, (int) $rto );
+		$in_from = $rfrom >= 1 && $rfrom <= self::TOP_TEN;
+		$in_to   = $rto >= 1 && $rto <= self::TOP_TEN;
+
+		if ( $is_search && $in_to && ! $in_from ) {
+			return 'top10in';
+		}
+
+		if ( $is_search && $in_from && ! $in_to ) {
+			return 'top10out';
+		}
+
+		return ( 0 === $rfrom && $rto > 0 ) ? 'ranks' : '';
+	}
+
+	/**
+	 * The rise of the downloads of the last SPIKE_DAYS days over the median
+	 * day of the SPIKE_BASE before them, in whole percent, when the average day
+	 * is more than SPIKE_FACTOR times that median; 0 otherwise (or without
+	 * enough days, or with a median of 0). Pure.
+	 *
+	 * @param int[] $values Downloads per day, oldest first.
+	 * @return int
+	 */
+	public static function spike_percent( array $values ) {
+		$values = array_values( array_map( 'intval', $values ) );
+
+		if ( count( $values ) < self::SPIKE_DAYS + self::SPIKE_BASE ) {
+			return 0;
+		}
+
+		$recent = array_slice( $values, -self::SPIKE_DAYS );
+		$base   = array_slice( $values, -( self::SPIKE_DAYS + self::SPIKE_BASE ), self::SPIKE_BASE );
+
+		sort( $base );
+
+		$m      = count( $base );
+		$median = 0 === $m % 2 ? ( $base[ $m / 2 - 1 ] + $base[ $m / 2 ] ) / 2 : $base[ (int) floor( $m / 2 ) ];
+		$avg    = array_sum( $recent ) / self::SPIKE_DAYS;
+
+		if ( $median <= 0 || $avg <= self::SPIKE_FACTOR * $median ) {
+			return 0;
+		}
+
+		return (int) round( ( $avg / $median - 1 ) * 100 );
+	}
+
+	/**
+	 * The months without an update that a competitor reached between two
+	 * readings (12 or 6, the larger when it crossed both), or 0. Pure. The day
+	 * of the last update has to be the same in both readings: a new version
+	 * starts the count again, and is told as a release.
+	 *
+	 * @param string $updated Day of its last update (Y-m-d, or a datetime).
+	 * @param string $was_day Day of the reading before (Y-m-d).
+	 * @param string $day     Day of the reading now (Y-m-d).
+	 * @return int
+	 */
+	public static function stale_crossing( $updated, $was_day, $day ) {
+		$then = strtotime( substr( (string) $updated, 0, 10 ) . ' 00:00:00 UTC' );
+		$was  = strtotime( (string) $was_day . ' 00:00:00 UTC' );
+		$now  = strtotime( (string) $day . ' 00:00:00 UTC' );
+
+		if ( ! $then || ! $was || ! $now || $was >= $now ) {
+			return 0;
+		}
+
+		foreach ( self::STALE_MONTHS as $months => $days ) {
+			$limit = $then + $days * DAY_IN_SECONDS;
+
+			if ( $now >= $limit && $was < $limit ) {
+				return $months;
+			}
+		}
+
+		return 0;
+	}
+
+	/**
+	 * The kind and the competitor of a competitor code (`passed_123`), or null
+	 * for a code of another topic.
+	 *
+	 * @param string $code Code.
+	 * @return array|null [kind, competitor id].
+	 */
+	public static function rival_code( $code ) {
+		if ( ! is_string( $code ) || 1 !== preg_match( '/^([a-z0-9]+)_(\d+)$/', $code, $m ) ) {
+			return null;
+		}
+
+		return array( $m[1], (int) $m[2] );
 	}
 
 	/*
@@ -654,6 +827,315 @@ class Cresume_Stats_Events {
 						'installs' => $overtake['installs'],
 						'pos'      => $overtake['pos'],
 					) );
+				}
+			}
+		}
+	}
+
+	/**
+	 * Competitors (1.6.0): what the competitors of each own item did, from
+	 * what the collection already stored (their positions in `rankings.rivals`
+	 * and their daily readings). A competitor added today has no reading
+	 * before to compare with, so it says nothing until tomorrow.
+	 *
+	 * @param string $day    UTC day (Y-m-d).
+	 * @param array  $events Events stored so far (appended to).
+	 */
+	private static function detect_rivals( $day, array &$events ) {
+		$maps = array();
+
+		foreach ( array( Cresume_Stats_Store::TYPE_PLUGIN, Cresume_Stats_Store::TYPE_THEME ) as $type ) {
+			foreach ( Cresume_Stats_Rivals::map( $type ) as $item_id => $rivals ) {
+				$maps[ (int) $item_id ] = $rivals;
+			}
+		}
+
+		if ( ! $maps ) {
+			return;
+		}
+
+		// Name and state of every competitor; an own item can be one too.
+		$who = array();
+
+		foreach ( Cresume_Stats_Store::tracked_items() as $row ) {
+			$who[ (int) $row->id ] = array(
+				'name'   => (string) $row->name,
+				'status' => 0,
+				'on'     => '',
+				'reason' => '',
+			);
+		}
+
+		foreach ( Cresume_Stats_Store::rival_items() as $row ) {
+			$who[ (int) $row->id ] = array(
+				'name'   => (string) $row->name,
+				'status' => (int) $row->wporg_status,
+				'on'     => (string) $row->closed_on,
+				'reason' => (string) $row->closed_reason,
+			);
+		}
+
+		self::detect_rival_positions( $day, $maps, $who, $events );
+		self::detect_rival_readings( $day, $maps, $who, $events );
+	}
+
+	/**
+	 * Competitors in the keywords of each own item: who passed whom, and who
+	 * entered or left the top 10 or the first 100. Only keywords attached to
+	 * the own item, read today and before, with the competitor in both
+	 * readings (one added in between has nothing to compare).
+	 *
+	 * @param string $day    UTC day (Y-m-d).
+	 * @param array  $maps   Own item id => [competitor id => slug].
+	 * @param array  $who    Competitor id => name, status, on, reason.
+	 * @param array  $events Events stored so far (appended to).
+	 */
+	private static function detect_rival_positions( $day, array $maps, array $who, array &$events ) {
+		$today = Cresume_Stats_Store::rival_rankings_of_day( $day );
+
+		if ( ! $today ) {
+			return;
+		}
+
+		$previous = array();
+
+		foreach ( Cresume_Stats_Store::previous_rival_rankings( $day ) as $row ) {
+			$previous[ (int) $row->keyword_id ] = $row;
+		}
+
+		$linked = Cresume_Stats_Store::linked_pairs();
+
+		// How a competitor moved, already told today: a collection repeated the
+		// same day reads the positions again, and one that moved in between could
+		// give another code (top10in, then ranks). The first answer stays. A
+		// cross needs no such guard: with the same reading before, a competitor
+		// that was below can only pass, and one that was above can only fall
+		// behind, and the unique key keeps the second insert of the same code out.
+		$told = array();
+
+		foreach ( Cresume_Stats_Store::competitor_events_of_day( $day ) as $row ) {
+			$code = self::rival_code( (string) $row->code );
+
+			if ( $code && ! in_array( $code[0], array( 'passed', 'behind' ), true ) ) {
+				$told[ (int) $row->keyword_id ][ (int) $row->item_id ][ $code[1] ] = true;
+			}
+		}
+
+		foreach ( $today as $row ) {
+			$keyword_id = (int) $row->keyword_id;
+
+			if ( ! isset( $previous[ $keyword_id ] ) ) {
+				continue;
+			}
+
+			$is_search = Cresume_Stats_Store::KIND_SEARCH === (int) $row->kind;
+			$since     = (string) $previous[ $keyword_id ]->day;
+			$positions = self::decode_map( $row->positions );
+			$then      = self::decode_map( $previous[ $keyword_id ]->positions );
+			$rnow      = self::decode_map( $row->rivals );
+			$rthen     = self::decode_map( $previous[ $keyword_id ]->rivals );
+
+			if ( ! $rthen ) {
+				continue;
+			}
+
+			foreach ( $positions as $item_id => $to ) {
+				$item_id = (int) $item_id;
+
+				if ( empty( $maps[ $item_id ] ) || ! isset( $linked[ $keyword_id ][ $item_id ], $then[ $item_id ] ) ) {
+					continue;
+				}
+
+				$from = (int) $then[ $item_id ];
+				$to   = (int) $to;
+
+				foreach ( $maps[ $item_id ] as $rid => $slug ) {
+					$rid = (int) $rid;
+
+					if ( ! isset( $rnow[ $rid ], $rthen[ $rid ] ) ) {
+						continue;
+					}
+
+					$data = array(
+						'from'  => $from,
+						'to'    => $to,
+						'rfrom' => (int) $rthen[ $rid ],
+						'rto'   => (int) $rnow[ $rid ],
+						'slug'  => (string) $slug,
+						'name'  => isset( $who[ $rid ] ) ? $who[ $rid ]['name'] : (string) $slug,
+						'since' => $since,
+					);
+
+					$cross = self::cross_code( $from, $to, $data['rfrom'], $data['rto'] );
+
+					if ( '' !== $cross ) {
+						self::add( $events, $day, 'competitors', $cross . '_' . $rid, $item_id, $keyword_id, $data );
+					}
+
+					$move = self::rival_move_code( $is_search, $data['rfrom'], $data['rto'] );
+
+					// Entering the first 100 is news once per keyword: near the end of
+					// the list a plugin comes and goes every few days.
+					if ( 'ranks' === $move && Cresume_Stats_Store::event_exists( 'competitors', 'ranks_' . $rid, $item_id, $keyword_id ) ) {
+						$move = '';
+					}
+
+					if ( '' !== $move && ! isset( $told[ $keyword_id ][ $item_id ][ $rid ] ) ) {
+						self::add( $events, $day, 'competitors', $move . '_' . $rid, $item_id, $keyword_id, $data );
+					}
+				}
+			}
+		}
+	}
+
+	/**
+	 * Competitors' own figures: a new version, a newer Tested up to than the
+	 * own item, a change of active installs or of the rating, a jump in
+	 * downloads without a release, months without an update, and a closing.
+	 * Today's reading of each against its last one before today.
+	 *
+	 * @param string $day    UTC day (Y-m-d).
+	 * @param array  $maps   Own item id => [competitor id => slug].
+	 * @param array  $who    Competitor id => name, status, on, reason.
+	 * @param array  $events Events stored so far (appended to).
+	 */
+	private static function detect_rival_readings( $day, array $maps, array $who, array &$events ) {
+		$previous = array();
+
+		foreach ( Cresume_Stats_Store::previous_rival_readings( $day ) as $row ) {
+			$previous[ (int) $row->item_id ] = $row;
+		}
+
+		$cooldown = gmdate( 'Y-m-d', strtotime( $day . ' 00:00:00 UTC' ) - self::DOWNLOADS_COOLDOWN * DAY_IN_SECONDS );
+		$last     = Cresume_Stats_Query::last_download_day();
+		$readings = array();
+		$spikes   = array();
+
+		foreach ( $maps as $item_id => $rivals ) {
+			$own   = Cresume_Stats_Store::daily_row( $item_id, $day );
+			$yours = $own ? Cresume_Stats_Query::major_minor( (string) $own->tested ) : '';
+
+			foreach ( $rivals as $rid => $slug ) {
+				$rid  = (int) $rid;
+				$meta = isset( $who[ $rid ] ) ? $who[ $rid ] : array(
+					'name'   => (string) $slug,
+					'status' => 0,
+					'on'     => '',
+					'reason' => '',
+				);
+				$base = array(
+					'slug' => (string) $slug,
+					'name' => $meta['name'],
+				);
+
+				// Closed: once per day of closing (a plugin can be closed, reopened
+				// and closed again). A closed plugin has no readings any more.
+				if ( self::CLOSED === $meta['status'] ) {
+					$told = Cresume_Stats_Store::last_event_data( 'competitors', 'closed_' . $rid, $item_id );
+
+					if ( null === $told || ! isset( $told['on'] ) || (string) $told['on'] !== $meta['on'] ) {
+						self::add( $events, $day, 'competitors', 'closed_' . $rid, $item_id, 0, $base + array(
+							'on'     => $meta['on'],
+							'reason' => $meta['reason'],
+						) );
+					}
+
+					continue;
+				}
+
+				if ( ! array_key_exists( $rid, $readings ) ) {
+					$readings[ $rid ] = Cresume_Stats_Store::daily_row( $rid, $day );
+				}
+
+				$now = $readings[ $rid ];
+				$was = isset( $previous[ $rid ] ) ? $previous[ $rid ] : null;
+
+				if ( ! $now || null === $now->installs || ! $was ) {
+					continue;
+				}
+
+				$since = (string) $was->day;
+
+				$v_from = (string) $was->version;
+				$v_to   = (string) $now->version;
+
+				if ( '' !== $v_from && '' !== $v_to && $v_from !== $v_to ) {
+					self::add( $events, $day, 'competitors', 'release_' . $rid, $item_id, 0, $base + array(
+						'from'  => $v_from,
+						'to'    => $v_to,
+						'since' => $since,
+					) );
+				}
+
+				// The same guard as the own readings: no installs and no all-time
+				// downloads is WordPress.org leaving the figures out.
+				$blank = 0 === (int) $now->installs && 0 === (int) $now->downloaded && (int) $was->installs > 0;
+
+				if ( ! $blank && null !== $was->installs && (int) $was->installs !== (int) $now->installs ) {
+					self::add( $events, $day, 'competitors', 'tier_' . $rid, $item_id, 0, $base + array(
+						'from'  => (int) $was->installs,
+						'to'    => (int) $now->installs,
+						'since' => $since,
+					) );
+				}
+
+				if ( null !== $now->rating && null !== $was->rating && (int) $now->num_ratings > 0 && (int) $was->num_ratings > 0 ) {
+					$from = (int) round( (int) $was->rating / 2 );
+					$to   = (int) round( (int) $now->rating / 2 );
+
+					if ( $from !== $to ) {
+						self::add( $events, $day, 'competitors', 'rating_' . $rid, $item_id, 0, $base + array(
+							'from'  => number_format( $from / 10, 1, '.', '' ),
+							'to'    => number_format( $to / 10, 1, '.', '' ),
+							'since' => $since,
+						) );
+					}
+				}
+
+				// A newer Tested up to than the own item's: once per version of theirs.
+				$theirs = Cresume_Stats_Query::major_minor( (string) $now->tested );
+
+				if ( '' !== $theirs && '' !== $yours && version_compare( $theirs, $yours, '>' ) ) {
+					$told = Cresume_Stats_Store::last_event_data( 'competitors', 'tested_' . $rid, $item_id );
+
+					if ( null === $told || ! isset( $told['theirs'] ) || (string) $told['theirs'] !== $theirs ) {
+						self::add( $events, $day, 'competitors', 'tested_' . $rid, $item_id, 0, $base + array(
+							'theirs' => $theirs,
+							'yours'  => $yours,
+						) );
+					}
+				}
+
+				if ( $now->last_updated && (string) $now->last_updated === (string) $was->last_updated ) {
+					$months = self::stale_crossing( (string) $now->last_updated, $since, $day );
+
+					if ( $months ) {
+						self::add( $events, $day, 'competitors', 'stale_' . $rid, $item_id, 0, $base + array(
+							'months'  => $months,
+							'updated' => substr( (string) $now->last_updated, 0, 10 ),
+						) );
+					}
+				}
+
+				// Downloads well above their usual day, with no release in the window
+				// or just before it (a release brings the updates of every site, which
+				// count as downloads, for some days), and not twice in
+				// DOWNLOADS_COOLDOWN days.
+				if ( '' !== $last ) {
+					if ( ! array_key_exists( $rid, $spikes ) ) {
+						$first   = gmdate( 'Y-m-d', strtotime( $last . ' 00:00:00 UTC' ) - ( self::SPIKE_DAYS + self::SPIKE_BASE - 1 ) * DAY_IN_SECONDS );
+						$window  = gmdate( 'Y-m-d', strtotime( $last . ' 00:00:00 UTC' ) - ( self::SPIKE_DAYS - 1 + self::SPIKE_SETTLE ) * DAY_IN_SECONDS );
+						$release = $now->last_updated && substr( (string) $now->last_updated, 0, 10 ) >= $window;
+
+						$spikes[ $rid ] = $release ? 0 : self::spike_percent( Cresume_Stats_Store::item_downloads( $rid, $first, $last ) );
+					}
+
+					if ( $spikes[ $rid ] && ! Cresume_Stats_Store::event_since( 'competitors', 'spike_' . $rid, $item_id, $cooldown ) ) {
+						self::add( $events, $day, 'competitors', 'spike_' . $rid, $item_id, 0, $base + array(
+							'pct' => $spikes[ $rid ],
+							'to'  => $last,
+						) );
+					}
 				}
 			}
 		}

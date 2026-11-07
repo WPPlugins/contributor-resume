@@ -72,6 +72,14 @@ class Cresume_Stats_Admin {
 	const COOKIE = 'cresume_stats_prefs';
 
 	/**
+	 * Errors of Cresume_Stats_Rivals that have their own notice (the code
+	 * after `cresume_rival_`).
+	 *
+	 * @var string[]
+	 */
+	const RIVAL_ERRORS = array( 'not_tracked', 'self', 'exists', 'full', 'missing', 'closed', 'unknown', 'not_suggested', 'busy' );
+
+	/**
 	 * New keywords ranked right after saving (the rest wait for the collection).
 	 *
 	 * @var int
@@ -104,8 +112,13 @@ class Cresume_Stats_Admin {
 		add_action( 'admin_post_cresume_stats_keywords_save', array( $this, 'handle_keywords_save' ) );
 		add_action( 'admin_post_cresume_stats_purge', array( $this, 'handle_purge' ) );
 		add_action( 'admin_post_cresume_stats_peek', array( $this, 'handle_peek' ) );
+		add_action( 'admin_post_cresume_stats_rival_add', array( $this, 'handle_rival_add' ) );
+		add_action( 'admin_post_cresume_stats_rival_remove', array( $this, 'handle_rival_remove' ) );
+		add_action( 'admin_post_cresume_stats_rival_hide', array( $this, 'handle_rival_hide' ) );
+		add_action( 'admin_post_cresume_stats_rival_leader', array( $this, 'handle_rival_leader' ) );
 		add_action( 'wp_ajax_cresume_stats_collect', array( $this, 'ajax_collect' ) );
 		add_action( 'wp_ajax_cresume_stats_status', array( $this, 'ajax_status' ) );
+		add_action( 'wp_ajax_cresume_stats_rival_search', array( $this, 'ajax_rival_search' ) );
 		add_filter( 'nonce_life', array( $this, 'view_nonce_life' ), 10, 2 );
 	}
 
@@ -152,8 +165,8 @@ class Cresume_Stats_Admin {
 	 */
 	public function add_menu() {
 		$hook = add_options_page(
-			__( 'Contributor Résumé', 'contributor-resume' ),
-			__( 'Contributor Résumé', 'contributor-resume' ),
+			__( 'Contributor Résumé, Rank and Competitor Tracker', 'contributor-resume' ),
+			__( 'Contributor Résumé, Rank and Competitor Tracker', 'contributor-resume' ),
 			'manage_options',
 			self::PAGE,
 			array( $this, 'render_page' )
@@ -164,8 +177,8 @@ class Cresume_Stats_Admin {
 		}
 
 		add_options_page(
-			__( 'Contributor Résumé', 'contributor-resume' ),
-			__( 'Contributor Résumé', 'contributor-resume' ),
+			__( 'Contributor Résumé, Rank and Competitor Tracker', 'contributor-resume' ),
+			__( 'Contributor Résumé, Rank and Competitor Tracker', 'contributor-resume' ),
 			'manage_options',
 			self::MAIL_PAGE,
 			array( $this, 'render_mail_page' )
@@ -234,7 +247,7 @@ class Cresume_Stats_Admin {
 			$tabs['mail'] = array( self::mail_url(), __( 'Emails', 'contributor-resume' ) );
 		}
 		?>
-		<nav class="nav-tab-wrapper wp-clearfix cresume-tabs" aria-label="<?php esc_attr_e( 'Contributor Résumé sections', 'contributor-resume' ); ?>">
+		<nav class="nav-tab-wrapper wp-clearfix cresume-tabs" aria-label="<?php esc_attr_e( 'Contributor Résumé, Rank and Competitor Tracker sections', 'contributor-resume' ); ?>">
 			<?php foreach ( $tabs as $key => $tab ) : ?>
 				<a href="<?php echo esc_url( $tab[0] ); ?>" class="nav-tab<?php echo $key === $current ? ' nav-tab-active' : ''; ?>"<?php echo $key === $current ? ' aria-current="page"' : ''; ?>>
 					<?php echo esc_html( $tab[1] ); ?>
@@ -270,6 +283,8 @@ class Cresume_Stats_Admin {
 			'peek'    => false,
 			'topic'   => '',
 			'paged'   => 1,
+			'ov'      => 'rivals',
+			'rq'      => '',
 		);
 	}
 
@@ -319,6 +334,7 @@ class Cresume_Stats_Admin {
 		$order   = isset( $_GET['order'] ) ? sanitize_key( wp_unslash( $_GET['order'] ) ) : '';
 		$topic   = isset( $_GET['topic'] ) ? sanitize_key( wp_unslash( $_GET['topic'] ) ) : '';
 		$paged   = isset( $_GET['paged'] ) ? absint( $_GET['paged'] ) : 1;
+		$ov      = isset( $_GET['ov'] ) ? sanitize_key( wp_unslash( $_GET['ov'] ) ) : '';
 
 		if ( 'theme' === $type && Cresume_Stats_Store::count_tracked( Cresume_Stats_Store::TYPE_THEME ) ) {
 			$state['type'] = Cresume_Stats_Store::TYPE_THEME;
@@ -330,8 +346,26 @@ class Cresume_Stats_Admin {
 			$state['days'] = $days;
 		}
 
-		if ( in_array( $view, array( 'overview', 'item', 'keywords', 'events', 'peek' ), true ) ) {
+		if ( in_array( $view, array( 'overview', 'item', 'competitors', 'rivals', 'keywords', 'events', 'peek' ), true ) ) {
 			$state['view'] = $view;
+		}
+
+		// The competitors views (1.6.0): an own item of this site, or none (the
+		// panel picks one, rival_item_id()).
+		if ( in_array( $state['view'], array( 'competitors', 'rivals' ), true ) && $item_id ) {
+			$item = Cresume_Stats_Store::item( $item_id );
+
+			if ( $item && 1 === (int) $item->role ) {
+				$state['item'] = $item_id;
+				$state['type'] = (int) $item->type;
+			}
+		}
+
+		// The search of competitors without JavaScript (1.6.0): what was typed,
+		// shown back in the field and sent to WordPress.org. Never in a link or
+		// in the cookie: view_args() leaves it out.
+		if ( 'rivals' === $state['view'] && isset( $_GET['rq'] ) && is_string( $_GET['rq'] ) ) {
+			$state['rq'] = self::search_text( sanitize_text_field( wp_unslash( $_GET['rq'] ) ) );
 		}
 
 		// The list of alerts: a topic of the closed list (anything else is all of
@@ -339,6 +373,11 @@ class Cresume_Stats_Admin {
 		if ( 'events' === $state['view'] ) {
 			$state['topic'] = in_array( $topic, Cresume_Stats_Events::TOPICS, true ) ? $topic : '';
 			$state['paged'] = max( 1, $paged );
+
+			// Which overtakes the list shows (1.6.0), remembered in the cookie.
+			if ( in_array( $ov, array( 'rivals', 'all' ), true ) ) {
+				$state['ov'] = $ov;
+			}
 		}
 
 		// A quick look at another author: its own items, periods up to 90 days.
@@ -386,7 +425,7 @@ class Cresume_Stats_Admin {
 	 * allowlist. The cookie is typed by whoever holds the browser, so nothing
 	 * from it is used as it arrives.
 	 *
-	 * @return array days, type, items, searches, tags (sorts as [orderby, order]).
+	 * @return array days, type, scale, ov, items, searches, tags, rivals (sorts as [orderby, order]).
 	 */
 	private static function cookie_prefs() {
 		$prefs = array();
@@ -411,7 +450,13 @@ class Cresume_Stats_Admin {
 				$prefs['days'] = (int) $value;
 			} elseif ( 'type' === $key && in_array( $value, array( 'plugin', 'theme' ), true ) ) {
 				$prefs['type'] = $value;
-			} elseif ( in_array( $key, array( 'items', 'searches', 'tags' ), true ) ) {
+			} elseif ( 'scale' === $key && in_array( $value, array( 'log', 'index' ), true ) ) {
+				// The scale of the competitors chart (1.6.0), written by stats.js.
+				$prefs['scale'] = $value;
+			} elseif ( 'ov' === $key && in_array( $value, array( 'rivals', 'all' ), true ) ) {
+				// Which overtakes the alerts show (1.6.0).
+				$prefs['ov'] = $value;
+			} elseif ( in_array( $key, array( 'items', 'searches', 'tags', 'rivals' ), true ) ) {
 				$sort = explode( '-', $value );
 
 				// The column is checked again by the table (get_sortable_columns()).
@@ -425,6 +470,30 @@ class Cresume_Stats_Admin {
 	}
 
 	/**
+	 * Own items whose overtakes the alerts leave out: the ones with
+	 * competitors, unless the view asks for every overtake (1.6.0). Their
+	 * competitors' overtakes are told as competitor alerts.
+	 *
+	 * @param array $state View state.
+	 * @return int[]
+	 */
+	public static function quiet_items( array $state ) {
+		return ( isset( $state['ov'] ) && 'all' === $state['ov'] ) ? array() : Cresume_Stats_Rivals::item_ids_with_rivals();
+	}
+
+	/**
+	 * Scale of the competitors chart remembered in this browser: `log` or
+	 * `index`.
+	 *
+	 * @return string
+	 */
+	public static function scale() {
+		$prefs = self::cookie_prefs();
+
+		return isset( $prefs['scale'] ) ? $prefs['scale'] : 'log';
+	}
+
+	/**
 	 * Default period and type from the preferences.
 	 *
 	 * @param array $state View state.
@@ -434,6 +503,10 @@ class Cresume_Stats_Admin {
 	private static function apply_prefs( array $state, array $prefs ) {
 		if ( isset( $prefs['days'] ) ) {
 			$state['days'] = $prefs['days'];
+		}
+
+		if ( isset( $prefs['ov'] ) ) {
+			$state['ov'] = $prefs['ov'];
 		}
 
 		if ( isset( $prefs['type'] ) ) {
@@ -480,6 +553,10 @@ class Cresume_Stats_Admin {
 			return 'tags' === $state['kw'] ? 'tags' : 'searches';
 		}
 
+		if ( 'competitors' === $state['view'] ) {
+			return 'rivals';
+		}
+
 		return '';
 	}
 
@@ -494,6 +571,7 @@ class Cresume_Stats_Admin {
 		$prefs         = self::cookie_prefs();
 		$prefs['days'] = (int) $state['days'];
 		$prefs['type'] = Cresume_Stats_Store::type_key( $state['type'] );
+		$prefs['ov']   = 'all' === $state['ov'] ? 'all' : 'rivals';
 		$table         = self::table_of( $state );
 
 		if ( '' !== $table && '' !== $state['orderby'] ) {
@@ -523,7 +601,7 @@ class Cresume_Stats_Admin {
 			'days' => (int) $state['days'],
 		);
 
-		if ( 'item' === $state['view'] ) {
+		if ( in_array( $state['view'], array( 'item', 'competitors', 'rivals' ), true ) && $state['item'] ) {
 			$args['item'] = (int) $state['item'];
 		}
 
@@ -554,6 +632,10 @@ class Cresume_Stats_Admin {
 			if ( ! empty( $state['topic'] ) ) {
 				$args['topic'] = $state['topic'];
 			}
+
+			// Always in the link, also the default: the cookie may remember the
+			// other choice, and a link without it would keep that one.
+			$args['ov'] = ( isset( $state['ov'] ) && 'all' === $state['ov'] ) ? 'all' : 'rivals';
 
 			if ( ! empty( $state['paged'] ) && (int) $state['paged'] > 1 ) {
 				$args['paged'] = (int) $state['paged'];
@@ -642,20 +724,35 @@ class Cresume_Stats_Admin {
 			'cresume-stats',
 			'cresumeStats',
 			array(
-				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
-				'nonce'   => wp_create_nonce( 'cresume_admin' ),
-				'running' => Cresume_Stats_Collector::is_running() || Cresume_Stats_Peek::is_running(),
-				'cookie'  => array(
+				'ajaxUrl'    => admin_url( 'admin-ajax.php' ),
+				'nonce'      => wp_create_nonce( 'cresume_admin' ),
+				'running'    => Cresume_Stats_Collector::is_running() || Cresume_Stats_Peek::is_running(),
+				'cookie'     => array(
 					'name' => self::COOKIE,
 					'path' => (string) wp_parse_url( admin_url(), PHP_URL_PATH ),
 				),
-				'i18n'    => array(
-					'starting' => __( 'Starting…', 'contributor-resume' ),
-					'failed'   => __( 'Something went wrong. Try again.', 'contributor-resume' ),
-					'done'     => __( 'Collection finished.', 'contributor-resume' ),
+				'rivalNonce' => 'rivals' === $state['view'] ? wp_create_nonce( 'cresume_stats_rival_search' ) : '',
+				'i18n'       => array(
+					'starting'  => __( 'Starting…', 'contributor-resume' ),
+					'failed'    => __( 'Something went wrong. Try again.', 'contributor-resume' ),
+					'done'      => __( 'Collection finished.', 'contributor-resume' ),
+					'searching' => __( 'Searching WordPress.org…', 'contributor-resume' ),
 				),
 			)
 		);
+	}
+
+	/**
+	 * Text of a search of competitors: trimmed, with its spaces collapsed and
+	 * cut to Cresume_Stats_Fetcher::SEARCH_MAX characters.
+	 *
+	 * @param string $text Sanitized text.
+	 * @return string
+	 */
+	public static function search_text( $text ) {
+		$text = trim( preg_replace( '/\s+/u', ' ', (string) $text ) );
+
+		return mb_substr( $text, 0, Cresume_Stats_Fetcher::SEARCH_MAX, 'UTF-8' );
 	}
 
 	/**
@@ -743,12 +840,20 @@ class Cresume_Stats_Admin {
 
 		$items = Cresume_Stats_Query::items( $state['type'], $state['days'] );
 
+		if ( in_array( $state['view'], array( 'competitors', 'rivals' ), true ) ) {
+			$state['item'] = self::rival_item_id( $state );
+		}
+
 		$this->render_author( $state );
 		$this->render_toolbar( $state );
 		$this->render_history_note();
 
 		if ( 'item' === $state['view'] && isset( $items[ $state['item'] ] ) ) {
 			Cresume_Stats_View::item( $items[ $state['item'] ], $state );
+		} elseif ( 'competitors' === $state['view'] ) {
+			Cresume_Stats_View::competitors( $state );
+		} elseif ( 'rivals' === $state['view'] ) {
+			Cresume_Stats_View::rivals( $state );
 		} elseif ( 'keywords' === $state['view'] ) {
 			Cresume_Stats_View::keywords( $items, $state );
 		} elseif ( 'events' === $state['view'] ) {
@@ -922,65 +1027,65 @@ class Cresume_Stats_Admin {
 	 * @param array $state View state.
 	 */
 	private function render_toolbar( array $state ) {
-		$status   = Cresume_Stats_Collector::status();
-		$plugins  = Cresume_Stats_Store::count_tracked( Cresume_Stats_Store::TYPE_PLUGIN );
-		$themes   = Cresume_Stats_Store::count_tracked( Cresume_Stats_Store::TYPE_THEME );
-		$keywords = Cresume_Stats_Store::count_search_keywords( $state['type'] );
-		$on_kw    = 'keywords' === $state['view'];
-		$on_ev    = 'events' === $state['view'];
+		$status  = Cresume_Stats_Collector::status();
+		$plugins = Cresume_Stats_Store::count_tracked( Cresume_Stats_Store::TYPE_PLUGIN );
+		$themes  = Cresume_Stats_Store::count_tracked( Cresume_Stats_Store::TYPE_THEME );
+		$rival   = in_array( $state['view'], array( 'competitors', 'rivals' ), true );
 		?>
 		<div class="cresume-stats-toolbar">
-			<ul class="subsubsub">
-				<li>
-					<a href="<?php echo esc_url( self::view_url( $state, array( 'view' => 'overview' ) ) ); ?>"<?php echo ( $on_kw || $on_ev ) ? '' : ' class="current" aria-current="page"'; ?>><?php esc_html_e( 'Overview', 'contributor-resume' ); ?></a> |
-				</li>
-				<li>
-					<a href="<?php echo esc_url( self::view_url( $state, array( 'view' => 'keywords' ) ) ); ?>"<?php echo $on_kw ? ' class="current" aria-current="page"' : ''; ?>>
-						<?php esc_html_e( 'Keywords', 'contributor-resume' ); ?>
-						<span class="count">(<?php echo esc_html( number_format_i18n( $keywords ) ); ?>)</span>
-					</a> |
-				</li>
-				<li>
-					<a href="<?php echo esc_url( self::view_url( $state, array( 'view' => 'events', 'topic' => '' ) ) ); ?>"<?php echo $on_ev ? ' class="current" aria-current="page"' : ''; ?>><?php esc_html_e( 'Alerts', 'contributor-resume' ); ?></a>
-				</li>
-			</ul>
+			<?php self::render_views( $state ); ?>
 
-			<?php if ( $plugins && $themes ) : ?>
-				<div class="cresume-stats-segments" role="group" aria-label="<?php esc_attr_e( 'Plugins or themes', 'contributor-resume' ); ?>">
-					<?php
-					$types = array(
-						Cresume_Stats_Store::TYPE_PLUGIN => sprintf( /* translators: %s: number of plugins */ __( 'Plugins (%s)', 'contributor-resume' ), number_format_i18n( $plugins ) ),
-						Cresume_Stats_Store::TYPE_THEME  => sprintf( /* translators: %s: number of themes */ __( 'Themes (%s)', 'contributor-resume' ), number_format_i18n( $themes ) ),
-					);
-					foreach ( $types as $type => $label ) :
-						$current = $type === $state['type'];
+			<div class="cresume-stats-filters">
+				<?php if ( $plugins && $themes ) : ?>
+					<div class="cresume-stats-fgroup">
+						<span class="cresume-stats-flabel" id="cresume-stats-flabel-type"><?php esc_html_e( 'Show', 'contributor-resume' ); ?></span>
+						<div class="cresume-stats-segments" role="group" aria-labelledby="cresume-stats-flabel-type">
+							<?php
+							$types = array(
+								Cresume_Stats_Store::TYPE_PLUGIN => sprintf( /* translators: %s: number of plugins */ __( 'Plugins (%s)', 'contributor-resume' ), number_format_i18n( $plugins ) ),
+								Cresume_Stats_Store::TYPE_THEME  => sprintf( /* translators: %s: number of themes */ __( 'Themes (%s)', 'contributor-resume' ), number_format_i18n( $themes ) ),
+							);
+							foreach ( $types as $type => $label ) :
+								$current = $type === $state['type'];
+								$back    = $rival ? $state['view'] : 'overview';
+								?>
+								<a class="button<?php echo $current ? ' is-current' : ''; ?>" href="<?php echo esc_url( self::view_url( $state, array( 'type' => $type, 'view' => $back, 'item' => 0, 'kwitem' => 0 ) ) ); ?>"<?php echo $current ? ' aria-current="true"' : ''; ?>><?php echo esc_html( $label ); ?></a>
+							<?php endforeach; ?>
+						</div>
+					</div>
+				<?php endif; ?>
+
+				<?php if ( $rival ) : ?>
+					<?php self::render_rival_switcher( $state ); ?>
+				<?php endif; ?>
+
+				<?php if ( 'rivals' !== $state['view'] ) : ?>
+					<div class="cresume-stats-fgroup">
+						<span class="cresume-stats-flabel" id="cresume-stats-flabel-period"><?php esc_html_e( 'Period', 'contributor-resume' ); ?></span>
+						<div class="cresume-stats-segments" role="group" aria-labelledby="cresume-stats-flabel-period">
+							<?php
+							foreach ( Cresume_Stats_Query::PERIODS as $days ) :
+								$current = $days === $state['days'];
+								?>
+								<a class="button<?php echo $current ? ' is-current' : ''; ?>" href="<?php echo esc_url( self::view_url( $state, array( 'days' => $days ) ) ); ?>"<?php echo $current ? ' aria-current="true"' : ''; ?>><?php echo esc_html( Cresume_Stats_Query::period_label( $days ) ); ?></a>
+							<?php endforeach; ?>
+						</div>
+					</div>
+				<?php endif; ?>
+
+				<a class="cresume-stats-reset" href="<?php echo esc_url( self::page_url() ); ?>" title="<?php esc_attr_e( 'The period, type and sorting you choose are remembered in this browser.', 'contributor-resume' ); ?>"><?php esc_html_e( 'Reset view', 'contributor-resume' ); ?></a>
+
+				<div class="cresume-stats-collect">
+					<span class="cresume-stats-sub">
+						<?php
+						if ( $status['finished'] ) {
+							/* translators: %s: date and time of the last collection */
+							echo esc_html( sprintf( __( 'Collected %s', 'contributor-resume' ), wp_date( get_option( 'date_format' ) . ', ' . get_option( 'time_format' ), $status['finished'] ) ) );
+						}
 						?>
-						<a class="button<?php echo $current ? ' is-current' : ''; ?>" href="<?php echo esc_url( self::view_url( $state, array( 'type' => $type, 'view' => 'overview', 'item' => 0, 'kwitem' => 0 ) ) ); ?>"<?php echo $current ? ' aria-current="true"' : ''; ?>><?php echo esc_html( $label ); ?></a>
-					<?php endforeach; ?>
+					</span>
+					<button type="button" class="button" id="cresume-stats-collect"<?php disabled( $status['running'] ); ?>><?php esc_html_e( 'Collect now', 'contributor-resume' ); ?></button>
 				</div>
-			<?php endif; ?>
-
-			<div class="cresume-stats-segments" role="group" aria-label="<?php esc_attr_e( 'Period', 'contributor-resume' ); ?>">
-				<?php
-				foreach ( Cresume_Stats_Query::PERIODS as $days ) :
-					$current = $days === $state['days'];
-					?>
-					<a class="button<?php echo $current ? ' is-current' : ''; ?>" href="<?php echo esc_url( self::view_url( $state, array( 'days' => $days ) ) ); ?>"<?php echo $current ? ' aria-current="true"' : ''; ?>><?php echo esc_html( Cresume_Stats_Query::period_label( $days ) ); ?></a>
-				<?php endforeach; ?>
-			</div>
-
-			<a class="cresume-stats-reset" href="<?php echo esc_url( self::page_url() ); ?>" title="<?php esc_attr_e( 'The period, type and sorting you choose are remembered in this browser.', 'contributor-resume' ); ?>"><?php esc_html_e( 'Reset view', 'contributor-resume' ); ?></a>
-
-			<div class="cresume-stats-collect">
-				<span class="cresume-stats-sub">
-					<?php
-					if ( $status['finished'] ) {
-						/* translators: %s: date and time of the last collection */
-						echo esc_html( sprintf( __( 'Collected %s', 'contributor-resume' ), wp_date( get_option( 'date_format' ) . ', ' . get_option( 'time_format' ), $status['finished'] ) ) );
-					}
-					?>
-				</span>
-				<button type="button" class="button" id="cresume-stats-collect"<?php disabled( $status['running'] ); ?>><?php esc_html_e( 'Collect now', 'contributor-resume' ); ?></button>
 			</div>
 		</div>
 
@@ -990,6 +1095,193 @@ class Cresume_Stats_Admin {
 		</div>
 		<p class="cresume-stats-collect-msg" id="cresume-stats-collect-msg" aria-live="polite"></p>
 		<?php
+	}
+
+	/**
+	 * The views of the Stats tab as cards, each with a figure that says
+	 * something before opening it (Fernando, 7 Nov 2026: the core links of
+	 * `subsubsub` were too easy to miss). Overview and Competitors go first and
+	 * larger. A plugin or theme page belongs to Overview, and the management of
+	 * competitors to Competitors.
+	 *
+	 * @param array $state View state.
+	 */
+	public static function render_views( array $state ) {
+		$type     = (int) $state['type'];
+		$is_theme = Cresume_Stats_Store::TYPE_THEME === $type;
+		$count    = Cresume_Stats_Store::count_tracked( $type );
+		$rivals   = Cresume_Stats_Rivals::count_for_type( $type );
+		$keywords = Cresume_Stats_Store::count_search_keywords( $type );
+		$alerts   = Cresume_Stats_Store::events_count( $type, gmdate( 'Y-m-d', time() - 6 * DAY_IN_SECONDS ), '', 0, self::quiet_items( $state ) );
+		$current  = 'overview';
+
+		if ( in_array( $state['view'], array( 'competitors', 'rivals' ), true ) ) {
+			$current = 'competitors';
+		} elseif ( in_array( $state['view'], array( 'keywords', 'events' ), true ) ) {
+			$current = $state['view'];
+		}
+
+		$views = array(
+			'overview'    => array(
+				'icon'  => 'chart-bar',
+				'label' => __( 'Overview', 'contributor-resume' ),
+				'sub'   => sprintf(
+					$is_theme
+						/* translators: 1: number of themes, 2: period, such as «30 days» */
+						? _n( '%1$s theme · %2$s', '%1$s themes · %2$s', $count, 'contributor-resume' )
+						/* translators: 1: number of plugins, 2: period, such as «30 days» */
+						: _n( '%1$s plugin · %2$s', '%1$s plugins · %2$s', $count, 'contributor-resume' ),
+					number_format_i18n( $count ),
+					Cresume_Stats_Query::period_label( $state['days'] )
+				),
+				'main'  => true,
+				'url'   => self::view_url( $state, array( 'view' => 'overview' ) ),
+				'badge' => 0,
+			),
+			'competitors' => array(
+				'icon'  => 'awards',
+				'label' => __( 'Competitors', 'contributor-resume' ),
+				/* translators: %s: number of competitors */
+				'sub'   => $rivals ? sprintf( _n( '%s competitor', '%s competitors', $rivals, 'contributor-resume' ), number_format_i18n( $rivals ) ) : __( 'Choose your competitors', 'contributor-resume' ),
+				'main'  => true,
+				'url'   => self::view_url( $state, array( 'view' => 'competitors' ) ),
+				'badge' => 0,
+			),
+			'keywords'    => array(
+				'icon'  => 'search',
+				'label' => __( 'Keywords', 'contributor-resume' ),
+				/* translators: %s: number of search keywords */
+				'sub'   => sprintf( _n( '%s search', '%s searches', $keywords, 'contributor-resume' ), number_format_i18n( $keywords ) ),
+				'main'  => false,
+				'url'   => self::view_url( $state, array( 'view' => 'keywords' ) ),
+				'badge' => 0,
+			),
+			'events'      => array(
+				'icon'  => 'bell',
+				'label' => __( 'Alerts', 'contributor-resume' ),
+				'sub'   => __( 'Last 7 days', 'contributor-resume' ),
+				'main'  => false,
+				'url'   => self::view_url( $state, array( 'view' => 'events', 'topic' => '' ) ),
+				'badge' => $alerts,
+			),
+		);
+
+		/* translators: %s: number of alerts */
+		$badge_text = sprintf( _n( '%s alert in the last 7 days', '%s alerts in the last 7 days', $alerts, 'contributor-resume' ), number_format_i18n( $alerts ) );
+		?>
+		<nav class="cresume-stats-views" aria-label="<?php esc_attr_e( 'Stats views', 'contributor-resume' ); ?>">
+			<?php
+			foreach ( $views as $key => $view ) :
+				$is = $key === $current;
+				?>
+				<a class="cresume-stats-view<?php echo $view['main'] ? ' is-main' : ''; ?><?php echo $is ? ' is-current' : ''; ?>" href="<?php echo esc_url( $view['url'] ); ?>"<?php echo $is ? ' aria-current="page"' : ''; ?>>
+					<span class="cresume-stats-view-icon" aria-hidden="true"><span class="dashicons dashicons-<?php echo esc_attr( $view['icon'] ); ?>"></span></span>
+					<span class="cresume-stats-view-text">
+						<strong><?php echo esc_html( $view['label'] ); ?></strong>
+						<span class="cresume-stats-view-sub"><?php echo esc_html( $view['sub'] ); ?></span>
+					</span>
+					<?php if ( $view['badge'] > 0 ) : ?>
+						<span class="cresume-stats-view-badge">
+							<?php echo esc_html( number_format_i18n( $view['badge'] ) ); ?>
+							<span class="screen-reader-text"><?php echo esc_html( $badge_text ); ?></span>
+						</span>
+					<?php endif; ?>
+				</a>
+			<?php endforeach; ?>
+		</nav>
+		<?php
+	}
+
+	/**
+	 * The plugin or theme of the competitors views, chosen in the filter strip.
+	 * Choosing applies it (stats.js); the button is for when scripts are off.
+	 *
+	 * @param array $state View state (with the item resolved).
+	 */
+	private static function render_rival_switcher( array $state ) {
+		$items = Cresume_Stats_Store::tracked_items_of_type( (int) $state['type'] );
+
+		if ( ! $items ) {
+			return;
+		}
+
+		$counts = Cresume_Stats_Rivals::counts_by_item( (int) $state['type'] );
+
+		usort(
+			$items,
+			function ( $a, $b ) {
+				return strcasecmp( Cresume_Stats_Query::short_name( $a->name ), Cresume_Stats_Query::short_name( $b->name ) );
+			}
+		);
+
+		$is_theme = Cresume_Stats_Store::TYPE_THEME === (int) $state['type'];
+		?>
+		<form method="get" action="<?php echo esc_url( admin_url( 'options-general.php' ) ); ?>" class="cresume-stats-fgroup cresume-stats-filter">
+			<?php foreach ( self::view_args( $state ) as $name => $value ) : ?>
+				<?php if ( 'item' !== $name ) : ?>
+					<input type="hidden" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( $value ); ?>" />
+				<?php endif; ?>
+			<?php endforeach; ?>
+			<label class="cresume-stats-flabel" for="cresume-stats-rivitem"><?php echo $is_theme ? esc_html__( 'Theme', 'contributor-resume' ) : esc_html__( 'Plugin', 'contributor-resume' ); ?></label>
+			<select id="cresume-stats-rivitem" name="item">
+				<?php
+				foreach ( $items as $item ) :
+					$n = isset( $counts[ (string) $item->slug ] ) ? $counts[ (string) $item->slug ] : 0;
+					?>
+					<option value="<?php echo esc_attr( $item->id ); ?>" <?php selected( (int) $state['item'], (int) $item->id ); ?>>
+						<?php
+						echo esc_html(
+							$n
+								/* translators: 1: plugin or theme name, 2: number of competitors */
+								? sprintf( __( '%1$s (%2$s)', 'contributor-resume' ), Cresume_Stats_Query::short_name( $item->name ), number_format_i18n( $n ) )
+								: Cresume_Stats_Query::short_name( $item->name )
+						);
+						?>
+					</option>
+				<?php endforeach; ?>
+			</select>
+			<?php submit_button( _x( 'Go', 'open the competitors of another plugin or theme', 'contributor-resume' ), 'secondary hide-if-js', '', false ); ?>
+		</form>
+		<?php
+	}
+
+	/**
+	 * The own item the competitors views show: the one asked for when it is
+	 * tracked; if not, the first with competitors; if none has, the one with
+	 * the most active installs.
+	 *
+	 * @param array $state View state.
+	 * @return int Item id (0 when nothing is tracked).
+	 */
+	public static function rival_item_id( array $state ) {
+		if ( $state['item'] ) {
+			$item = Cresume_Stats_Store::item( (int) $state['item'] );
+
+			if ( $item && 1 === (int) $item->role && (int) $item->type === (int) $state['type'] ) {
+				return (int) $item->id;
+			}
+		}
+
+		$items = Cresume_Stats_Query::items( (int) $state['type'], (int) $state['days'] );
+
+		uasort(
+			$items,
+			function ( $a, $b ) {
+				return (int) $b['installs'] <=> (int) $a['installs'];
+			}
+		);
+
+		$counts = Cresume_Stats_Rivals::counts_by_item( (int) $state['type'] );
+
+		foreach ( $items as $item ) {
+			if ( ! empty( $counts[ (string) $item['slug'] ] ) ) {
+				return (int) $item['id'];
+			}
+		}
+
+		$first = reset( $items );
+
+		return $first ? (int) $first['id'] : 0;
 	}
 
 	/**
@@ -1048,7 +1340,20 @@ class Cresume_Stats_Admin {
 			'mail_test_failed' => array( 'error', __( 'The test email could not be sent. Check how your site sends email (SMTP), then try again.', 'contributor-resume' ) ),
 			'mail_test_wait'   => array( 'warning', __( 'You sent a test a moment ago. Wait a minute and try again.', 'contributor-resume' ) ),
 			'mail_test_nodata' => array( 'info', __( 'There is nothing to put in an email yet. Try again when the first collection has finished.', 'contributor-resume' ) ),
+			'rival_added'      => array( 'success', __( 'Competitor added. Its figures and two years of downloads are in; its search positions arrive with the next collection.', 'contributor-resume' ) ),
+			'rival_later'      => array( 'warning', __( 'Competitor added. WordPress.org did not answer just now, so its figures arrive with the next collection.', 'contributor-resume' ) ),
+			'rival_removed'    => array( 'success', __( 'Competitor removed. Its history is kept.', 'contributor-resume' ) ),
+			'rival_hidden'     => array( 'info', __( 'Suggestion hidden. You can show it again below.', 'contributor-resume' ) ),
+			'rival_shown'      => array( 'info', __( 'The suggestion is back.', 'contributor-resume' ) ),
+			'rival_leader'     => array( 'success', __( 'Marked as a leader: it is followed like the rest, but it is not counted when comparing who ranks better.', 'contributor-resume' ) ),
+			'rival_unleader'   => array( 'success', __( 'It is no longer marked as a leader.', 'contributor-resume' ) ),
+			'rival_network'    => array( 'error', __( 'WordPress.org did not answer, so nothing changed. Try again in a minute.', 'contributor-resume' ) ),
 		);
+
+		// The errors of the competitors say what Cresume_Stats_Rivals::error() says.
+		foreach ( self::RIVAL_ERRORS as $error ) {
+			$messages[ 'rival_' . $error ] = array( 'error', Cresume_Stats_Rivals::error( 'cresume_rival_' . $error )->get_error_message() );
+		}
 
 		if ( ! isset( $messages[ $code ] ) ) {
 			return;
@@ -1298,11 +1603,13 @@ class Cresume_Stats_Admin {
 	 */
 	private function render_data( array $state ) {
 		$datasets = array(
-			'daily'    => __( 'Daily stats', 'contributor-resume' ),
-			'searches' => __( 'Search positions', 'contributor-resume' ),
-			'tags'     => __( 'Tag page positions', 'contributor-resume' ),
-			'tops'     => __( 'Top results of each search and tag', 'contributor-resume' ),
-			'versions' => __( 'Version adoption', 'contributor-resume' ),
+			'daily'       => __( 'Daily stats', 'contributor-resume' ),
+			'searches'    => __( 'Search positions', 'contributor-resume' ),
+			'tags'        => __( 'Tag page positions', 'contributor-resume' ),
+			'tops'        => __( 'Top results of each search and tag', 'contributor-resume' ),
+			'versions'    => __( 'Version adoption', 'contributor-resume' ),
+			'competitors' => __( 'Competitors, head to head', 'contributor-resume' ),
+			'duels'       => __( 'Keyword positions, yours and your competitors\'', 'contributor-resume' ),
 		);
 		?>
 		<section class="cresume-card cresume-stats-export">
@@ -1416,6 +1723,7 @@ class Cresume_Stats_Admin {
 
 		$kinds = array(
 			'catalog'   => __( 'List of plugins and themes', 'contributor-resume' ),
+			'rivalcat'  => __( 'Competitors', 'contributor-resume' ),
 			'downloads' => __( 'Downloads', 'contributor-resume' ),
 			'versions'  => __( 'Version adoption', 'contributor-resume' ),
 			'packs'     => __( 'Language packs', 'contributor-resume' ),
@@ -1430,7 +1738,8 @@ class Cresume_Stats_Admin {
 		$label = isset( $kinds[ $kind ] ) ? $kinds[ $kind ] : $kind;
 		$what  = '';
 
-		if ( 'catalog' === $kind ) {
+		if ( 'catalog' === $kind || 'rivalcat' === $kind ) {
+			// For «rivalcat:<type>:<chunk>», absint() reads the type and stops at the colon.
 			$what = Cresume_Stats_Store::TYPE_THEME === $id ? __( 'themes', 'contributor-resume' ) : __( 'plugins', 'contributor-resume' );
 		} elseif ( 'rank' === $kind ) {
 			$keyword = Cresume_Stats_Store::keyword( $id );
@@ -1533,6 +1842,143 @@ class Cresume_Stats_Admin {
 	}
 
 	/**
+	 * Add a competitor to an own item, checked against WordPress.org, and read
+	 * it right away.
+	 */
+	public function handle_rival_add() {
+		check_admin_referer( 'cresume_stats_rival_add' );
+		self::rival_allowed();
+
+		$item = self::rival_item( isset( $_POST['item'] ) ? absint( $_POST['item'] ) : 0 );
+
+		// The slug of a search result or a suggestion (1.6.0: nobody types it);
+		// add() checks it against Cresume_Stats_Rivals::SLUG_PATTERN.
+		$slug   = isset( $_POST['competitor'] ) && is_string( $_POST['competitor'] ) ? sanitize_text_field( wp_unslash( $_POST['competitor'] ) ) : '';
+		$leader = isset( $_POST['leader'] ) && '1' === sanitize_key( wp_unslash( $_POST['leader'] ) );
+		$result = Cresume_Stats_Rivals::add( (int) $item->type, (string) $item->slug, $slug, $leader );
+
+		if ( is_wp_error( $result ) ) {
+			self::rival_done( $item, self::rival_error_code( $result ) );
+		}
+
+		$now = Cresume_Stats_Collector::rival_now( (int) $item->type, $result['slug'], $result['info'] );
+
+		self::rival_done( $item, is_wp_error( $now ) ? 'rival_later' : ( $leader ? 'rival_leader' : 'rival_added' ) );
+	}
+
+	/**
+	 * Remove a competitor from an own item. Its history stays.
+	 */
+	public function handle_rival_remove() {
+		check_admin_referer( 'cresume_stats_rival_remove' );
+		self::rival_allowed();
+
+		$item   = self::rival_item( isset( $_POST['item'] ) ? absint( $_POST['item'] ) : 0 );
+		$slug   = isset( $_POST['slug'] ) && is_string( $_POST['slug'] ) ? sanitize_key( wp_unslash( $_POST['slug'] ) ) : '';
+		$result = Cresume_Stats_Rivals::remove( (int) $item->type, (string) $item->slug, $slug );
+
+		self::rival_done( $item, is_wp_error( $result ) ? self::rival_error_code( $result ) : 'rival_removed' );
+	}
+
+	/**
+	 * Hide a suggestion, or show it again.
+	 */
+	public function handle_rival_hide() {
+		check_admin_referer( 'cresume_stats_rival_hide' );
+		self::rival_allowed();
+
+		$item   = self::rival_item( isset( $_POST['item'] ) ? absint( $_POST['item'] ) : 0 );
+		$slug   = isset( $_POST['slug'] ) && is_string( $_POST['slug'] ) ? sanitize_key( wp_unslash( $_POST['slug'] ) ) : '';
+		$show   = isset( $_POST['show'] ) && '1' === sanitize_key( wp_unslash( $_POST['show'] ) );
+		$result = $show
+			? Cresume_Stats_Rivals::unhide( (int) $item->type, (string) $item->slug, $slug )
+			: Cresume_Stats_Rivals::hide( (int) $item->type, (string) $item->slug, $slug );
+
+		self::rival_done( $item, is_wp_error( $result ) ? self::rival_error_code( $result ) : ( $show ? 'rival_shown' : 'rival_hidden' ) );
+	}
+
+	/**
+	 * Mark a competitor as a leader, or not.
+	 */
+	public function handle_rival_leader() {
+		check_admin_referer( 'cresume_stats_rival_leader' );
+		self::rival_allowed();
+
+		$item   = self::rival_item( isset( $_POST['item'] ) ? absint( $_POST['item'] ) : 0 );
+		$slug   = isset( $_POST['slug'] ) && is_string( $_POST['slug'] ) ? sanitize_key( wp_unslash( $_POST['slug'] ) ) : '';
+		$leader = isset( $_POST['leader'] ) && '1' === sanitize_key( wp_unslash( $_POST['leader'] ) );
+		$result = Cresume_Stats_Rivals::set_leader( (int) $item->type, (string) $item->slug, $slug, $leader );
+
+		self::rival_done( $item, is_wp_error( $result ) ? self::rival_error_code( $result ) : ( $leader ? 'rival_leader' : 'rival_unleader' ) );
+	}
+
+	/**
+	 * The capability of the competitors handlers, checked right after their
+	 * nonce and before they read anything else. `manage_options` is enough:
+	 * everything they change belongs to this site and the data is public.
+	 */
+	private static function rival_allowed() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to change this.', 'contributor-resume' ), '', array( 'response' => 403 ) );
+		}
+	}
+
+	/**
+	 * The own item of a competitors handler: one the stats follow (role 1).
+	 * Anything else is an error, never a new entry in the option.
+	 *
+	 * @param int $item_id Item id from the form.
+	 * @return object Own item row.
+	 */
+	private static function rival_item( $item_id ) {
+		$item = $item_id ? Cresume_Stats_Store::item( (int) $item_id ) : null;
+
+		if ( ! $item || 1 !== (int) $item->role ) {
+			wp_safe_redirect( self::notice_url( 'rival_not_tracked' ) );
+			exit;
+		}
+
+		return $item;
+	}
+
+	/**
+	 * Notice code of an error of the competitors: one of RIVAL_ERRORS, or
+	 * `rival_network` for anything else (WordPress.org failing).
+	 *
+	 * @param WP_Error $error Error.
+	 * @return string
+	 */
+	private static function rival_error_code( WP_Error $error ) {
+		$code = (string) $error->get_error_code();
+
+		if ( 0 === strpos( $code, 'cresume_rival_' ) && in_array( substr( $code, 14 ), self::RIVAL_ERRORS, true ) ) {
+			return 'rival_' . substr( $code, 14 );
+		}
+
+		return 'rival_network';
+	}
+
+	/**
+	 * Back to the management of the competitors of the item, with a notice.
+	 *
+	 * @param object $item Own item row.
+	 * @param string $code Notice code.
+	 */
+	private static function rival_done( $item, $code ) {
+		$state = array_merge(
+			self::default_state(),
+			array(
+				'view' => 'rivals',
+				'type' => (int) $item->type,
+				'item' => (int) $item->id,
+			)
+		);
+
+		wp_safe_redirect( self::notice_url( $code, self::view_url( $state ) ) );
+		exit;
+	}
+
+	/**
 	 * Delete the collected data.
 	 */
 	public function handle_purge() {
@@ -1614,6 +2060,42 @@ class Cresume_Stats_Admin {
 		}
 
 		wp_send_json_success( $this->payload( '' ) );
+	}
+
+	/**
+	 * The search of competitors as you type (1.6.0): the results for one own
+	 * item, as HTML drawn and escaped by Cresume_Stats_View::search_results(),
+	 * the same function that draws them without JavaScript. Nonce, capability,
+	 * an own item the stats follow and a text of 2 to SEARCH_MAX characters;
+	 * only the text travels to WordPress.org, encoded (query_url()).
+	 */
+	public function ajax_rival_search() {
+		check_ajax_referer( 'cresume_stats_rival_search', 'nonce' );
+		$this->authorize();
+
+		if ( ! Cresume_Stats::enabled() || ! Cresume_Stats_Schema::is_current() ) {
+			wp_send_json_error( array( 'message' => __( 'Stats are off or their tables are not ready.', 'contributor-resume' ) ), 400 );
+		}
+
+		$item_id = isset( $_POST['item'] ) ? absint( $_POST['item'] ) : 0;
+		$item    = $item_id ? Cresume_Stats_Store::item( $item_id ) : null;
+
+		if ( ! $item || 1 !== (int) $item->role ) {
+			wp_send_json_error( array( 'message' => Cresume_Stats_Rivals::error( 'cresume_rival_not_tracked' )->get_error_message() ), 400 );
+		}
+
+		$text = isset( $_POST['rq'] ) && is_string( $_POST['rq'] ) ? self::search_text( sanitize_text_field( wp_unslash( $_POST['rq'] ) ) ) : '';
+
+		ob_start();
+		$status = Cresume_Stats_View::search_results( $item, $text );
+		$html   = ob_get_clean();
+
+		wp_send_json_success(
+			array(
+				'html'   => (string) $html,
+				'status' => $status,
+			)
+		);
 	}
 
 	/**

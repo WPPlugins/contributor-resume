@@ -107,11 +107,13 @@ class Cresume_Stats_Lock {
 	}
 
 	/**
-	 * Drop what the options cache may remember about the lock.
+	 * Drop what the options cache may remember about an option: the lock, or
+	 * (1.6.0) the option a lock guards, so it is read from the database once
+	 * the lock is taken.
 	 *
 	 * @param string $name Option name.
 	 */
-	private static function forget( $name ) {
+	public static function forget( $name ) {
 		wp_cache_delete( $name, 'options' );
 
 		// Only this option leaves the list of options known not to exist:

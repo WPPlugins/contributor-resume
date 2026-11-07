@@ -1,20 +1,62 @@
-=== Contributor Résumé and Insights ===
+=== Contributor Résumé, Rank and Competitor Tracker ===
 Contributors: fernandot, ayudawp
-Tags: contributor, resume, stats, analytics, rank tracker
+Tags: contributor, resume, analytics, rank tracker, competitor tracking
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.5.4
+Stable tag: 1.6.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Your WordPress.org contributor résumé in one always-current block, plus plugin analytics and keyword rank tracking for your plugins and themes.
+Analytics, keyword rank tracking and competitor tracking for your WordPress.org plugins and themes, plus a contributor résumé that stays current.
 
 == Description ==
 
-Contributor Résumé turns your WordPress.org contributions into a living résumé you can publish on your own site. Whether you build plugins and themes, translate, take photos, answer support questions, contribute to core or organize events, your profile deserves better than a bare link.
+Two tools in one plugin. If you publish plugins or themes on WordPress.org, it's a private analytics dashboard inside your own WordPress: downloads, active installs, keyword rank tracking and the competitors you choose, read every day from WordPress.org. And for any contributor, it's a living résumé of your WordPress.org work, published on your own site.
 
-Type your WordPress.org username, check what we find, and publish your résumé page. That's it. No numeric IDs, no tokens, no code.
+**Plugin analytics and keyword rank tracking for plugin and theme developers**
+
+Turn on the Stats tab and it becomes your own analytics dashboard: a daily record of your plugins and themes, read from the public WordPress.org APIs in the background. No account, no API key and no external service: the data is stored in your own database.
+
+* Downloads per day, with two years of history from the first day
+* Active installs, version adoption, ratings and support threads
+* Language packs and the translations still in progress
+* The latest reviews
+* Keyword rank tracking in the WordPress.org search: add the searches people use to find each plugin or theme (up to 10 each) and follow its position every day, along with the top 10 of every search
+* Tag pages: the position and page of each plugin in its tags on WordPress.org
+* Alerts for what needs you: open support threads, new releases, big changes in downloads, new reviews and plugins not yet tested with the current WordPress
+* Email reports for each user: a daily, weekly or monthly email, each with a summary of the period or only the alerts. Off by default, one email a day at most, and sent by your own site with no mailing service
+* Email alerts when something changes: big moves in downloads, active installs moving to another range, new reviews, the average rating, more open support threads and plugins not tested with a new WordPress
+* Position alerts for searches and tags: entering or leaving the top 10 or the first page, reaching number one, jumps of several places, and which plugin overtook yours
+* An Alerts list in the Stats screen with every alert found, newest first and with the day each one happened, so nothing is lost when an email has to cut lines
+* A page for every plugin or theme, sortable tables and charts, with the view you last used remembered in your browser
+* CSV export of every view
+* A dashboard widget each user sets up: which plugins or themes, which figures, the period, the order and the alerts, or one plugin against its competitors
+* A quick look at the stats of any other author, up to three a day
+
+The stats are off by default. Installs, version adoption and search positions have no public history, so they are recorded from the day you turn them on. The collection runs in the background in small batches, and public pages never wait for it.
+
+**Competitor tracking: know who you are up against**
+
+Pick the plugins and themes you compete with, or take them from suggestions drawn from your own keywords, each with the reason it is there. From that day they are read every day like yours, with two years of download history from the start.
+
+* Head to head: active installs, downloads and their trend, rating, resolved support threads, last update and the WordPress version each one is tested with
+* Keyword by keyword: where each competitor ranks in your searches and tags, and in how many of them you rank better
+* One downloads chart for all of them, on a logarithmic scale or as an index where everyone starts at 100
+* Your share of the top 10 of your keywords, and the opportunities it shows: abandoned plugins in your top 10, competitors behind on updates or support, and the keywords where you lead them all
+* Alerts when a competitor passes you, enters your top 10, releases a version, says it is tested with a newer WordPress, moves to another installs range, gains or loses rating, gets a spike in downloads, goes months without an update or is closed on WordPress.org
+* A competitors block in the email reports, a Competitors layout in the dashboard widget and a box on the page of each plugin
+* Up to 10 competitors for each plugin or theme
+
+**What sets it apart**
+
+No account, no subscription and no limits tied to a plan. Your figures stay in your own database, the emails go out from your own site, and every view exports to CSV.
+
+**A contributor résumé that stays current**
+
+Whether you build plugins and themes, translate, take photos, answer support questions, contribute to core or organize events, your WordPress.org profile deserves better than a bare link. Contributor Résumé turns your contributions into a résumé you publish on your own site.
+
+Type your WordPress.org username, check what we find, and publish your résumé page. No numeric IDs, no tokens, no code.
 
 **One block, everything about you**
 
@@ -50,28 +92,6 @@ Your visitors never wait. All data is fetched once, cached locally as a snapshot
 * Drag to reorder sections; choose what each section shows (for example, how many repos or grid items)
 * A live preview in the settings, with desktop and mobile views
 * Fully theme-overridable templates and documented CSS variables
-
-**Plugin analytics and keyword rank tracking for plugin and theme developers**
-
-If you publish plugins or themes on WordPress.org, turn on the Stats tab and it becomes your own analytics dashboard: a daily record of your plugins and themes, read from the public WordPress.org APIs in the background. No account, no API key and no external service: the data is stored in your own database.
-
-* Downloads per day, with two years of history from the first day
-* Active installs, version adoption, ratings and support threads
-* Language packs and the translations still in progress
-* The latest reviews
-* Keyword rank tracking in the WordPress.org search: add the searches people use to find each plugin or theme (up to 10 each) and follow its position every day, along with the top 10 of every search
-* Tag pages: the position and page of each plugin in its tags on WordPress.org
-* Alerts for what needs you: open support threads, new releases, big changes in downloads, new reviews and plugins not yet tested with the current WordPress
-* Email reports for each user: a daily, weekly or monthly email, each with a summary of the period or only the alerts. Off by default, one email a day at most, and sent by your own site with no mailing service
-* Email alerts when something changes: big moves in downloads, active installs moving to another range, new reviews, the average rating, more open support threads and plugins not tested with a new WordPress
-* Position alerts for searches and tags: entering or leaving the top 10 or the first page, reaching number one, jumps of several places, and which plugin overtook yours
-* An Alerts list in the Stats screen with every alert found, newest first and with the day each one happened, so nothing is lost when an email has to cut lines
-* A page for every plugin or theme, sortable tables and charts, with the view you last used remembered in your browser
-* CSV export of every view
-* A dashboard widget each user sets up: which plugins or themes, which figures, the period, the order and the alerts
-* A quick look at the stats of any other author, up to three a day
-
-The stats are off by default. Installs, version adoption and search positions have no public history, so they are recorded from the day you turn them on. The collection runs in the background in small batches, and public pages never wait for it.
 
 **Good for people, search engines and AI**
 
@@ -114,7 +134,7 @@ Both. Use the block in the editor and Site Editor, or the `[contributor_resume]`
 
 = Can I manage it from WP-CLI? =
 
-Yes. `wp cresume refresh` rebuilds your résumé snapshot, `wp cresume status` shows the per-source cache state, and `wp cresume clear-cache` empties it (one source or all). For the stats, `wp cresume stats status` shows the state of the collection, `wp cresume stats collect` runs it, and `wp cresume stats keyword-add`, `keyword-remove` and `keywords` manage the search keywords. Handy on staging or in scripted setups.
+Yes. `wp cresume refresh` rebuilds your résumé snapshot, `wp cresume status` shows the per-source cache state, and `wp cresume clear-cache` empties it (one source or all). For the stats, `wp cresume stats status` shows the state of the collection, `wp cresume stats collect` runs it, `wp cresume stats keyword-add`, `keyword-remove` and `keywords` manage the search keywords, and `wp cresume stats competitors list`, `add` and `remove` manage the competitors. Handy on staging or in scripted setups.
 
 = Where do the stats come from, and how often are they collected? =
 
@@ -123,6 +143,18 @@ From the public WordPress.org APIs: the plugin and theme directories, the downlo
 = Can I track where my plugin ranks in the WordPress.org search? =
 
 Yes. Add up to 10 search keywords to each plugin or theme in the Stats tab, and every day the plugin checks where it appears in the WordPress.org search for each one, along with the top 10 of every search. The tags of your plugins are tracked too, with your position and page in each tag.
+
+= Can I track my competitors? =
+
+Yes. In the Competitors view of the Stats tab, search the directory by name or slug and add up to 10 competitors to each plugin or theme, or pick them from the suggestions. They are read every day like your own. You compare them in a head-to-head table, keyword by keyword, in one downloads chart, and in the alerts and emails.
+
+= How are competitors suggested? =
+
+From your own keywords. Plugins that rank in the same searches and tags as yours, close to your position and of a similar size, come first, each with the reason it is suggested. The market leaders are listed apart. Nothing is added until you choose it, and a suggestion you hide stays hidden.
+
+= Does tracking competitors make more requests to WordPress.org? =
+
+A few. One request reads the figures of all your competitors at once, plus one per competitor for its downloads and, once a week, its versions. Their positions come from the searches you already track, so they cost nothing extra.
 
 = Do I need an account with an external analytics service? =
 
@@ -134,7 +166,7 @@ Yes. In the Emails tab, next to Stats, choose what you want for each schedule: a
 
 = What do the email alerts cover? =
 
-Big changes in downloads, active installs moving to another range, new reviews, a change in the average rating, more open support threads and plugins not tested with a new WordPress version. For positions, in searches and in tag pages: entering or leaving the top 10 or the first page, reaching or losing number one, jumps of 3, 5 or 10 places, and which plugin overtook yours or was overtaken by it. You choose which of these you want and for which plugins or themes. Tag pages are read once a week, so their alerts arrive the day each tag is read.
+Big changes in downloads, active installs moving to another range, new reviews, a change in the average rating, more open support threads and plugins not tested with a new WordPress version. For positions, in searches and in tag pages: entering or leaving the top 10 or the first page, reaching or losing number one, jumps of 3, 5 or 10 places, and which plugin overtook yours or was overtaken by it. If you track competitors, also when one passes you or falls behind, enters your top 10, releases a version, is tested with a newer WordPress, changes its installs range or rating, gets a spike in downloads, goes 6 or 12 months without an update or is closed. For a plugin with competitors, the overtakes of other neighbours are left out by default, since its competitors' own are told apart. You choose which of these you want and for which plugins or themes. Tag pages are read once a week, so their alerts arrive the day each tag is read.
 
 = I do not receive the emails. What should I check? =
 
@@ -163,6 +195,8 @@ By default it cleans up after itself: its settings, cached data and stats histor
 3. A published contributor résumé: profile, badges, impact and contributions, always up to date.
 4. The stats of one plugin: downloads and active installs over time, version adoption, ratings, keyword rank tracking, translations and reviews, in boxes you can move and fold.
 5. The dashboard widget, set up by each user: which plugins or themes, which figures and which notes.
+6. The Competitors view: head to head, keyword by keyword, the downloads of all of them and the opportunities.
+7. A weekly email with the summary, the competitors block and the alerts.
 
 == External services ==
 
@@ -172,9 +206,9 @@ Contributor Résumé builds your résumé from your own public contribution data
 
 Reads your public contributor data to build the résumé: your profile page (name, avatar, badges, impact, team focus, community teams and languages, releases, translations, favorites, hours, bio and recent activity), your profile's public activity timeline (the profiles.wordpress.org admin-ajax endpoint, used to list the events you took part in), the Plugins and Themes directories, the Core credits API, the Photo Directory and your support-forum profile.
 
-Only when you turn on the Stats tab, it also reads the public figures of the plugins and themes of that username: the Plugins and Themes directories (including the searches you add as keywords and the tag pages of your plugins), the download and version stats, the translations API and translate.wordpress.org, and the review feeds of the support forums. A quick look at another author reads the same public data for that author.
+Only when you turn on the Stats tab, it also reads the public figures of the plugins and themes of that username, and of the competitors you choose: the Plugins and Themes directories (including the searches you add as keywords and the tag pages of your plugins), the download and version stats, the translations API and translate.wordpress.org, and the review feeds of the support forums. A quick look at another author reads the same public data for that author.
 
-* What is sent, and when: the WordPress.org username you configure, requested from your server when the résumé is first built and when it is refreshed in the background. With the stats on, also the slugs of your plugins and themes and the search keywords you add, once a day in the background or when you press "Collect now", and the username you type for a quick look. As with any HTTP request, your site's IP address is visible to the service. No data about your visitors is sent.
+* What is sent, and when: the WordPress.org username you configure, requested from your server when the résumé is first built and when it is refreshed in the background. With the stats on, also the slugs of your plugins and themes, of the competitors you choose and the search keywords you add, once a day in the background or when you press "Collect now", and the username you type for a quick look. As with any HTTP request, your site's IP address is visible to the service. No data about your visitors is sent.
 * When a visitor views the page, their browser loads images (your avatar, plugin and theme icons, and your photos) directly from WordPress.org and Gravatar. The Stats screen and the dashboard widget load plugin icons and theme screenshots from WordPress.org in the same way.
 * Endpoints: https://profiles.wordpress.org/, https://api.wordpress.org/ (plugins, themes, core credits, stats and translations), https://translate.wordpress.org/api/, https://wordpress.org/photos/ and https://wordpress.org/support/ (including the review feeds).
 * Privacy policy: https://wordpress.org/about/privacy/
@@ -197,54 +231,28 @@ Reads your public GitHub profile and your most-starred public repositories.
 
 == Changelog ==
 
-= 1.5.4 =
-Stats has a new Alerts view with every alert the collections find, newest first, so nothing is lost when an email cuts lines. Also fixes a fatal error on networks when another plugin applies the wpmu_drop_tables filter with the list alone.
+= 1.6.0 =
+Competitor tracking: choose the plugins you compete with and follow them every day, with a head to head view, keyword positions, alerts, emails and a dashboard widget. The plugin is now called Contributor Résumé, Rank and Competitor Tracker.
 
-* Improved: New Alerts view in Stats, next to Overview and Keywords. It lists every alert the daily collections find, newest first and with the day it happened: downloads, active installs, search and tag positions, reviews, rating, support and compatibility. An email shows only the most important lines of its period and leaves out what does not fit, so this list is where the rest is. Filter it by plugin or theme and by topic, with 20 alerts per page.
-* Improved: In Keywords, choosing a plugin or theme, or ticking Top 10 only, applies the filter right away, without the Filter button, like the selector on the page of each plugin or theme. With the keyboard, choose with the arrow keys and press Enter. The button is still there when JavaScript is off.
-* Fix: Deleting a site on a multisite network no longer depends on how other plugins use the `wpmu_drop_tables` filter. The callback that adds the stats tables to the ones WordPress deletes required a second argument, so a plugin applying the filter with the list alone ended in a fatal error in its own request, and with no site given it could add the stats tables of the main site. With no site to name, or the main site, it now returns the list as it came. WordPress itself always passes the site, so deleting a subsite worked.
-
-= 1.5.3 =
-Open support threads in Stats are now checked against the forum, so a thread you resolved no longer shows as open for up to a day. Also makes the collection and email locks atomic, and keeps sort links working on a Stats screen left open for more than a day.
-
-* Improved: Open support threads now follow the forum instead of lagging up to a day behind it. WordPress.org serves these counts from a cache that can be a day old, so a thread you had just resolved still showed as open, in Stats and in the emails. When a plugin shows open threads, the daily collection now checks them against the list of unresolved topics in its forum, and lowers the count when that list is complete. An empty list is read again, minutes later, before it is believed, and a forum served from another address keeps the count of WordPress.org without counting as a failed step. The alert for more open threads compares each day with its own source, so a day checked against the forum followed by one that could not be checked neither raises a false alert nor inflates the rise. Two new columns in the daily stats table keep the figure of WordPress.org and whether the forum settled it, and they are added automatically.
-* Improved: Updating the stats tables now checks that every column is in place before marking the update as done. If the database refuses a change, the collection pauses, the Stats screen says so, and the update is tried again every hour, instead of going on with tables that would lose every reading. `wp cresume stats collect` tries it right away and says why it cannot collect.
-* Fix: The locks of the stats collection and of the emails are now atomic. A collection run from WP-CLI, or a background step that went on to a quick look at another author, could take the lock while another worker held it, so two workers could advance the same collection at the same time. Two workers arriving at the same moment could also both get it. Now `wp cresume stats collect` waits for the worker that holds the lock and goes on from where it left the collection, tries every two seconds instead of looping without a pause when the lock cannot be taken, and stops with a warning after three minutes without it.
-* Fix: Sort links and the other links of the Stats screen and of the dashboard widget now keep working for at least a week while you stay logged in. On a screen left open for more than a day, the first click opened the default view instead.
-
-= 1.5.2 =
-Fixes sorting in the Stats tables: clicking a column header did nothing when the screen was opened from its tab or with Reset view. Also, the Tag pages table gets a Change column.
-
-* Improved: The Tag pages table in Keywords has a Change column, like the Searches one. Tag pages are read once a week, so when the period you chose holds a single reading, the change is counted from the reading before it.
-* Fix: Sorting a Stats table by a column did nothing when the screen was opened from its tab or with Reset view. It only worked for a day or so after choosing a period or switching between plugins and themes. The same happened in the tables of search and tag positions.
-* Fix: Opening the Stats screen from an old link, such as a restored browser tab, could mark one column as sorted while the rows followed another order. An old link now opens the screen at its plain address, with the period and sorting remembered in your browser.
-* Fix: The notice shown after saving keywords no longer comes back when you sort the table.
-
-= 1.5.1 =
-Position alerts in the emails and the positions CSV now cover only the keywords attached to each plugin or theme. Also, the stats selector opens the plugin or theme you choose without the Go button.
-
-* Improved: On the stats page of a plugin or theme, the selector opens the one you choose right away, without the Go button. With the keyboard, choose with the arrow keys and press Enter. The button is still there when JavaScript is off.
-* Fix: Position alerts in the emails and the positions CSV now cover only the keywords attached to each plugin or theme, like the Keywords screen. They also included any other plugin of yours listed in the first 100 results of a search you track for a different one. The `cresume_stats_events` action follows the same rule.
-* Fix: Collecting again on the same day no longer stores a second position alert for the same keyword and plugin when its position changed in between.
-* Fix: If the test email cannot be built, the Emails tab now shows the error instead of the request ending in a fatal error.
-
-= 1.5.0 =
-Email reports and alerts for your plugin and theme stats: daily, weekly or monthly, with a summary or only the alerts, including search and tag positions and which plugin overtook yours. Off by default, one email a day at most, sent by your own site.
-
-* New: Email reports of your stats. Each user chooses a daily, weekly or monthly email, and for each one a summary of the period or only the alerts. Off by default, one email a day at most, sent by your own site to the address of your user account.
-* New: Alerts for what changed since the last collection: big changes in downloads, active installs moving to another range, new reviews, the average rating, more open support threads and plugins not tested with a new WordPress version. You choose the topics and the plugins or themes.
-* New: Position alerts for searches and tag pages: entering or leaving the top 10 or the first page, reaching or losing number one, and jumps of 3, 5 or 10 places.
-* New: The daily collection records the plugins right above and below yours in every search and tag page, so an alert can tell which plugin overtook yours, or which one you overtook.
-* New: A test email button, with the last email sent and the last error, in the Emails tab next to Stats.
-* New: The `cresume_stats_events` action, for developers who want the events of each collection somewhere else.
-* Fix: An empty answer from WordPress.org is no longer taken as real. A search or tag page that comes back empty leaves that day without a position instead of recording it as not in the first 100, and an empty review feed keeps the reviews already stored.
+* New: Competitor tracking. Choose up to 10 competitors for each plugin or theme with a search of the directory by name or slug, with results as you type, or from suggestions taken from your own keywords, each with the reason it is there. They are read every day like your own, with two years of download history from the first day. Market leaders are suggested apart: a leader is followed like the rest but not counted when comparing who ranks better. When a plugin or theme has its 10, the screen says so and explains how to make room.
+* New: Competitors view in Stats. Five figures, a sortable head-to-head table, a keyword-by-keyword table that shows where you rank better, one downloads chart for all of them (on a logarithmic scale or as an index that starts everyone at 100), your share of the top 10 of your keywords and the opportunities it shows.
+* New: Competitor alerts, in the Alerts view and in the emails. A competitor passes you or falls behind, enters or leaves the top 10, ranks for one of your keywords for the first time, releases a version, says it is tested with a newer WordPress than yours, changes its installs range or rating, gets a spike in downloads without a release, goes 6 or 12 months without an update or is closed on WordPress.org.
+* New: The email summary has a block for each plugin or theme with competitors, with four figures, the head to head and the opportunities, and the subject carries the competitor alert that matters most. The new topic is on for whoever already had the emails set up.
+* New: A Competitors box on the page of each plugin or theme, the places of its competitors under each search in Keywords, a column in Overview, two CSV datasets and a Competitors layout in the dashboard widget. The One plugin layout of the widget also says in how many keywords it ranks better than its competitors.
+* New: `wp cresume stats competitors list`, `add` and `remove`.
+* Improved: The plugin is now called Contributor Résumé, Rank and Competitor Tracker, and the new name shows on its screens and in the emails. The résumé block and the link in the account menu of the toolbar keep the short name.
+* Improved: The views of Stats are four cards with a figure each (Overview, Competitors, Keywords and Alerts), and the filters sit in a labelled strip below them.
+* Improved: For a plugin or theme with competitors, the emails and the Alerts view leave out the overtakes of other neighbours by default, because the competitors' own are told apart. Each user can go back to every overtake, in the Emails tab and in the Alerts view.
+* Improved: On the page of each plugin or theme, the downloads chart is a box you can move, fold or hide like the others, next to active installs and at the same height. Translations and version adoption line up as well.
+* Improved: The stats tables are updated automatically to keep the competitors and their positions.
+* Improved: The dashboard widget settings ignore unexpected values without a PHP notice, and the rating bars are drawn empty when WordPress.org gives no breakdown of the ratings.
 
 For older changelog entries, please check the [changelog.txt](https://plugins.svn.wordpress.org/contributor-resume/trunk/changelog.txt) file
 
 == Upgrade Notice ==
 
-= 1.5.4 =
-Stats has a new Alerts view with every alert the collections find, newest first, so nothing is lost when an email cuts lines. Also fixes a fatal error on networks when another plugin applies the wpmu_drop_tables filter with the list alone.
+= 1.6.0 =
+Competitor tracking: choose the plugins you compete with and follow them every day, with a head to head view, keyword positions, alerts, emails and a dashboard widget. The plugin is now called Contributor Résumé, Rank and Competitor Tracker.
 
 == Support ==
 

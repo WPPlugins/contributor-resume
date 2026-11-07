@@ -88,7 +88,7 @@ class Cresume_Plugin {
 		?>
 		<div class="notice notice-info is-dismissible">
 			<p>
-				<strong><?php esc_html_e( 'Contributor Résumé is ready.', 'contributor-resume' ); ?></strong>
+				<strong><?php esc_html_e( 'Contributor Résumé, Rank and Competitor Tracker is ready.', 'contributor-resume' ); ?></strong>
 				<?php esc_html_e( 'Build your WordPress contributor résumé in under a minute.', 'contributor-resume' ); ?>
 				<a href="<?php echo esc_url( $url ); ?>" class="button button-primary" style="margin-left:8px;">
 					<?php esc_html_e( 'Get started', 'contributor-resume' ); ?>

@@ -222,8 +222,8 @@ class Cresume_Settings {
 	 */
 	public function add_menu() {
 		add_options_page(
-			__( 'Contributor Résumé', 'contributor-resume' ),
-			__( 'Contributor Résumé', 'contributor-resume' ),
+			__( 'Contributor Résumé, Rank and Competitor Tracker', 'contributor-resume' ),
+			__( 'Contributor Résumé, Rank and Competitor Tracker', 'contributor-resume' ),
 			'manage_options',
 			self::PAGE,
 			array( $this, 'render_page' )

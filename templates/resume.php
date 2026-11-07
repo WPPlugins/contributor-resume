@@ -96,7 +96,7 @@ $cresume_empty_states = Cresume_Snapshot::empty_states();
 		} elseif ( 'unavailable' === $cresume_section['status'] ) {
 			?>
 			<div class="cvr-section cvr-state cvr-state--unavailable">
-				<p><?php esc_html_e( 'This data source is not available right now. Check the source status in the Contributor Résumé settings.', 'contributor-resume' ); ?></p>
+				<p><?php esc_html_e( 'This data source is not available right now. Check the source status in the plugin settings.', 'contributor-resume' ); ?></p>
 			</div>
 			<?php
 		}

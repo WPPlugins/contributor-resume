@@ -37,18 +37,151 @@
 	margin: 4px 0 8px;
 }
 
-/* Toolbar: views, type, period, collect */
+/*
+ * Toolbar (1.6.0): the views as cards, Overview and Competitors first and
+ * larger, and below them the filters in a strip of their own, each group with
+ * its label. Fernando, 7 Nov 2026: the core links of `subsubsub` were too
+ * easy to miss.
+ */
 
 .cresume-stats-toolbar {
 	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 10px 16px;
+	flex-direction: column;
+	gap: 10px;
 }
 
-.cresume-stats-toolbar .subsubsub {
-	float: none;
+.cresume-stats-views {
+	display: grid;
+	grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr);
+	gap: 8px;
+}
+
+.cresume-stats-view {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+	padding: 10px 12px;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	background: #fff;
+	color: #1d2327;
+	text-decoration: none;
+}
+
+.cresume-stats-view:hover,
+.cresume-stats-view:focus {
+	border-color: #2271b1;
+	color: #1d2327;
+}
+
+.cresume-stats-view:focus {
+	box-shadow: 0 0 0 2px #2271b1;
+	outline: 2px solid transparent;
+}
+
+.cresume-stats-view.is-current {
+	border-color: #2271b1;
+	box-shadow: inset 0 -3px 0 #2271b1;
+}
+
+.cresume-stats-view.is-current:focus {
+	box-shadow: inset 0 -3px 0 #2271b1, 0 0 0 2px #2271b1;
+}
+
+.cresume-stats-view-icon {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 34px;
+	height: 34px;
+	border-radius: 6px;
+	background: #f0f0f1;
+	color: #50575e;
+}
+
+.cresume-stats-view.is-main .cresume-stats-view-icon {
+	background: #f0f6fc;
+	color: #2271b1;
+}
+
+.cresume-stats-view.is-current .cresume-stats-view-icon {
+	background: #2271b1;
+	color: #fff;
+}
+
+.cresume-stats-view-text {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.cresume-stats-view-text strong {
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1.3;
+}
+
+.cresume-stats-view.is-main .cresume-stats-view-text strong {
+	font-size: 16px;
+}
+
+.cresume-stats-view-sub {
+	overflow: hidden;
+	color: #646970;
+	font-size: 12px;
+	line-height: 1.4;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.cresume-stats-view-badge {
+	position: absolute;
+	top: 8px;
+	right: 8px;
+	min-width: 18px;
+	padding: 0 6px;
+	border-radius: 9px;
+	background: #d63638;
+	color: #fff;
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 18px;
+	text-align: center;
+}
+
+.cresume-stats-filters {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px 18px;
+	padding: 8px 12px;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	background: #fff;
+}
+
+.cresume-stats-fgroup {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
 	margin: 0;
+}
+
+.cresume-stats-flabel {
+	color: #646970;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+@media screen and (max-width: 782px) {
+	.cresume-stats-views {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
 }
 
 .cresume-stats-segments {
@@ -630,6 +763,29 @@
 	margin-bottom: 12px;
 }
 
+/* «in 2 of 3» on one line, in the head to head and in Overview. */
+.cresume-stats-wrap td.column-duels {
+	white-space: nowrap;
+}
+
+/* Which overtakes the list shows (1.6.0). */
+.cresume-stats-overtakes {
+	clear: both;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 8px;
+	margin: 0 0 12px;
+}
+
+.cresume-stats-overtakes__label {
+	font-weight: 600;
+}
+
+.cresume-stats-overtakes .description {
+	flex-basis: 100%;
+}
+
 .cresume-stats-events-empty {
 	margin: 8px 0 0;
 }
@@ -884,6 +1040,67 @@
 	font-size: 12px;
 }
 
+/* Widget, Competitors (1.6.0): downloads of each, the own one marked. */
+.cresume-stats-widget__bars {
+	margin: 0;
+}
+
+.cresume-stats-widget__bars li {
+	display: grid;
+	grid-template-columns: minmax(0, 11em) minmax(40px, 1fr) auto;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	padding: 4px 0;
+}
+
+.cresume-stats-widget__bar-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.cresume-stats-widget__bar {
+	display: block;
+	height: 8px;
+	background: #f0f0f1;
+	border-radius: 4px;
+	overflow: hidden;
+}
+
+.cresume-stats-widget__bar > span {
+	display: block;
+	height: 100%;
+	background: #a7aaad;
+}
+
+.cresume-stats-widget__bars li.is-you .cresume-stats-widget__bar-name {
+	font-weight: 600;
+}
+
+.cresume-stats-widget__bars li.is-you .cresume-stats-widget__bar > span {
+	background: #2271b1;
+}
+
+.cresume-stats-widget__events {
+	margin: 0;
+}
+
+.cresume-stats-widget__events li {
+	margin: 0;
+	padding: 5px 0;
+	border-top: 1px solid #f0f0f1;
+}
+
+.cresume-stats-widget__events li:first-child {
+	border-top: 0;
+}
+
+.cresume-stats-widget__events .cresume-stats-sub {
+	display: block;
+	font-size: 12px;
+}
+
 .cresume-stats-widget__foot {
 	display: flex;
 	justify-content: space-between;
@@ -1064,6 +1281,10 @@
 .cresume-stats-boxes .postbox {
 	margin-bottom: 20px;
 	border-radius: 8px;
+}
+
+.cresume-stats-boxes .cresume-stats-box-period {
+	margin: 0 0 8px;
 }
 
 .cresume-stats-boxes .postbox .inside {
@@ -1260,4 +1481,439 @@ div.cresume-stats-back {
 	.cresume-stats-mail-pick {
 		grid-template-columns: minmax(0, 1fr);
 	}
+}
+
+/*
+ * Competitors (1.6.0): the list of each plugin or theme, the field to add one
+ * and the suggestions taken from its keywords.
+ */
+
+.cresume-stats-rivals-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 8px 16px;
+}
+
+.cresume-stats-rivals h2 .cresume-stats-sub {
+	margin-left: 6px;
+}
+
+.cresume-stats-scroll {
+	overflow-x: auto;
+}
+
+.cresume-stats-rival-table {
+	margin-top: 12px;
+}
+
+.cresume-stats-rival-table th.num,
+.cresume-stats-rival-table td.num {
+	text-align: right;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+.cresume-stats-rival-name {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	min-width: 220px;
+}
+
+.cresume-stats-rival-name .cresume-stats-sub {
+	display: block;
+}
+
+.cresume-stats-rival-name .cresume-stats-chip {
+	margin: 4px 4px 0 0;
+}
+
+.cresume-stats-rival-icon {
+	flex: none;
+	width: 32px;
+	height: 32px;
+	border-radius: 5px;
+}
+
+.cresume-stats-rival-initial {
+	display: grid;
+	place-items: center;
+	background: #f0f6fc;
+	color: #2271b1;
+	font-weight: 600;
+}
+
+.cresume-stats-rival-actions {
+	padding-top: 4px;
+}
+
+.cresume-stats-rival-actions form {
+	display: inline;
+	margin-right: 12px;
+}
+
+/* The search to add a competitor (1.6.0) and the notice when the list is full. */
+
+.cresume-stats-rival-add {
+	margin-top: 16px;
+	padding-top: 16px;
+	border-top: 1px solid #f0f0f1;
+}
+
+.cresume-stats-rival-add h3 {
+	margin: 0 0 8px;
+}
+
+.cresume-stats-rival-search {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+}
+
+.cresume-stats-rival-search label[for] {
+	font-weight: 600;
+}
+
+.cresume-stats-rival-search .description {
+	flex-basis: 100%;
+	margin: 0;
+}
+
+.cresume-stats-search-results[aria-busy="true"] {
+	opacity: 0.6;
+}
+
+.cresume-stats-search-none {
+	margin: 12px 0 0;
+}
+
+.cresume-stats-suggest-card img.cresume-stats-rival-icon {
+	object-fit: cover;
+}
+
+.cresume-stats-rivals h2 .cresume-stats-chip {
+	margin-left: 6px;
+	vertical-align: middle;
+}
+
+.cresume-stats-rival-full.notice {
+	margin: 16px 0 0;
+}
+
+.cresume-stats-rival-full-note {
+	margin: 8px 0 0;
+}
+
+.cresume-stats-suggest-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+	gap: 10px;
+	margin: 12px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.cresume-stats-suggest-card {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	min-width: 0;
+	margin: 0;
+	padding: 10px 12px;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+}
+
+.cresume-stats-suggest-body {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.cresume-stats-suggest-body a {
+	overflow-wrap: anywhere;
+}
+
+.cresume-stats-reasons .cresume-stats-chip {
+	margin: 4px 4px 0 0;
+	font-weight: 400;
+}
+
+.cresume-stats-suggest-actions {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: 6px;
+}
+
+.cresume-stats-hidden {
+	margin-top: 16px;
+}
+
+.cresume-stats-hidden summary {
+	cursor: pointer;
+}
+
+.cresume-stats-hidden ul {
+	margin: 8px 0 0;
+}
+
+.cresume-stats-hidden li form {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+/* Competitors view (1.6.0): head to head, duels, chart and share of the top 10. */
+
+.cresume-stats-row-you td,
+.cresume-stats-row-you th {
+	background: #f0f6fc;
+}
+
+.cresume-stats-duels th,
+.cresume-stats-duels td {
+	text-align: center;
+	vertical-align: middle;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+.cresume-stats-duels thead th {
+	min-width: 4.5em;
+	max-width: 10em;
+	white-space: normal;
+}
+
+.cresume-stats-duels th[scope="row"],
+.cresume-stats-duels thead th:first-child {
+	text-align: left;
+	white-space: normal;
+}
+
+.cresume-stats-duels th[scope="row"] .cresume-stats-sub {
+	display: block;
+}
+
+.cresume-stats-duels .is-you {
+	background: #f0f6fc;
+	color: #0a4b78;
+	font-weight: 600;
+}
+
+.cresume-stats-duels .is-win {
+	background: #e7f4ea;
+	color: #00450c;
+	font-weight: 600;
+}
+
+.cresume-stats-duels .is-loss {
+	background: #fbeaea;
+	color: #8a1f1f;
+	font-weight: 600;
+}
+
+.cresume-stats-duels .is-none,
+.cresume-stats-duels .is-leader {
+	color: #646970;
+}
+
+.cresume-stats-duels tfoot td,
+.cresume-stats-duels tfoot th {
+	border-top: 1px solid #dcdcde;
+	font-weight: 600;
+}
+
+.cresume-stats-scale {
+	display: inline-flex;
+}
+
+.cresume-stats-scale .button {
+	border-radius: 0;
+	margin: 0 -1px 0 0;
+}
+
+.cresume-stats-scale .button:first-child {
+	border-radius: 3px 0 0 3px;
+}
+
+.cresume-stats-scale .button:last-child {
+	border-radius: 0 3px 3px 0;
+}
+
+.cresume-stats-scale .button[aria-pressed="true"],
+.cresume-stats-scale .button[aria-pressed="true"]:hover,
+.cresume-stats-scale .button[aria-pressed="true"]:focus {
+	position: relative;
+	z-index: 1;
+	border-color: #2271b1;
+	background: #2271b1;
+	color: #fff;
+}
+
+.cresume-chart--lines[hidden],
+.cresume-stats-race [data-scale-note][hidden],
+.cresume-stats-race .cresume-chart-empty[hidden] {
+	display: none;
+}
+
+path.cresume-chart-series {
+	fill: none;
+	stroke-width: 1.6;
+	stroke-linejoin: round;
+	stroke-linecap: round;
+	opacity: 0.9;
+}
+
+path.cresume-chart-series--you {
+	stroke-width: 2.6;
+	opacity: 1;
+}
+
+text.cresume-chart-series {
+	stroke: none;
+	font-size: 11px;
+}
+
+text.cresume-chart-series--you {
+	font-weight: 600;
+}
+
+.cresume-chart-base {
+	stroke: #8c8f94;
+	stroke-dasharray: 4 3;
+}
+
+.cresume-chart-series--you { stroke: #2271b1; fill: #2271b1; }
+.cresume-chart-series--0 { stroke: #50575e; fill: #50575e; }
+.cresume-chart-series--1 { stroke: #0e7a74; fill: #0e7a74; }
+.cresume-chart-series--2 { stroke: #b8452a; fill: #b8452a; }
+.cresume-chart-series--3 { stroke: #6b4fbb; fill: #6b4fbb; }
+.cresume-chart-series--4 { stroke: #c46a00; fill: #c46a00; }
+.cresume-chart-series--5 { stroke: #4f5d75; fill: #4f5d75; }
+.cresume-chart-series--6 { stroke: #9b2c5a; fill: #9b2c5a; }
+.cresume-chart-series--7 { stroke: #3c7d2f; fill: #3c7d2f; }
+.cresume-chart-series--8 { stroke: #8a6d00; fill: #8a6d00; }
+.cresume-chart-series--9 { stroke: #1d3e7a; fill: #1d3e7a; }
+
+path.cresume-chart-series--you,
+path.cresume-chart-series--0,
+path.cresume-chart-series--1,
+path.cresume-chart-series--2,
+path.cresume-chart-series--3,
+path.cresume-chart-series--4,
+path.cresume-chart-series--5,
+path.cresume-chart-series--6,
+path.cresume-chart-series--7,
+path.cresume-chart-series--8,
+path.cresume-chart-series--9 {
+	fill: none;
+}
+
+.cresume-stats-sharebar {
+	display: flex;
+	height: 22px;
+	margin: 6px 0 8px;
+	overflow: hidden;
+	border-radius: 3px;
+	background: #f0f0f1;
+}
+
+.cresume-stats-sharebar-part {
+	display: block;
+	height: 100%;
+}
+
+.cresume-stats-share-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 14px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.cresume-stats-share-legend li {
+	margin: 0;
+}
+
+.cresume-stats-share .cresume-stats-swatch {
+	display: inline-block;
+	width: 10px;
+	height: 10px;
+	margin-right: 5px;
+	border-radius: 2px;
+	vertical-align: -1px;
+}
+
+.cresume-stats-share .is-you { background: #2271b1; }
+.cresume-stats-share .is-0 { background: #50575e; }
+.cresume-stats-share .is-1 { background: #0e7a74; }
+.cresume-stats-share .is-2 { background: #b8452a; }
+.cresume-stats-share .is-3 { background: #6b4fbb; }
+.cresume-stats-share .is-4 { background: #c46a00; }
+.cresume-stats-share .is-5 { background: #4f5d75; }
+.cresume-stats-share .is-6 { background: #9b2c5a; }
+.cresume-stats-share .is-7 { background: #3c7d2f; }
+.cresume-stats-share .is-8 { background: #8a6d00; }
+.cresume-stats-share .is-9 { background: #1d3e7a; }
+.cresume-stats-share .is-others { background: #dcdcde; }
+
+.cresume-stats-share-opp {
+	margin-top: 20px;
+}
+
+.cresume-stats-opportunities {
+	margin: 0;
+	padding-left: 18px;
+	list-style: disc;
+}
+
+.cresume-stats-opportunities li {
+	margin: 6px 0;
+}
+
+
+/* Competitors box of the item page, and the places of the competitors in Keywords (1.6.0). */
+
+.cresume-stats-rival-box {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.cresume-stats-rival-box li {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	padding: 6px 0;
+	border-bottom: 1px solid #f0f0f1;
+}
+
+.cresume-stats-rival-box-name {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.cresume-stats-rival-box-duels {
+	font-weight: 600;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+.cresume-stats-rival-chips {
+	display: block;
+	margin-top: 4px;
+}
+
+.cresume-stats-rival-chips .cresume-stats-chip {
+	margin: 2px 4px 0 0;
+	font-weight: 400;
 }

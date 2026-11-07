@@ -194,7 +194,7 @@ class Cresume_Stats_Mail_Message {
 			),
 			'footer'    => array(
 				/* translators: %s: name of the site */
-				'sent'         => sprintf( __( 'Sent by Contributor Résumé on %s', 'contributor-resume' ), $site ),
+				'sent'         => sprintf( __( 'Sent by Contributor Résumé, Rank and Competitor Tracker on %s', 'contributor-resume' ), $site ),
 				'site_url'     => home_url( '/' ),
 				'open'         => __( 'Open your stats', 'contributor-resume' ),
 				'open_url'     => Cresume_Stats_Admin::page_url(),
@@ -203,8 +203,19 @@ class Cresume_Stats_Mail_Message {
 			),
 		);
 
+		// The first competitor alert that changes things (one passed you, was
+		// closed or is tested with a newer WordPress) goes in the subject too.
+		$headline = $title;
+
+		foreach ( $lines as $line ) {
+			if ( ! empty( $line['lead'] ) ) {
+				$headline = $title . ' · ' . $line['text'];
+				break;
+			}
+		}
+
 		return array(
-			'subject' => self::subject( $site, $title, ! empty( $context['test'] ) ),
+			'subject' => self::subject( $site, $headline, ! empty( $context['test'] ) ),
 			'html'    => self::render_html( $model ),
 			'text'    => self::render_text( $model ),
 		);
@@ -282,6 +293,12 @@ class Cresume_Stats_Mail_Message {
 			if ( $block ) {
 				$blocks[] = $block;
 			}
+		}
+
+		// Competitors (1.6.0): one block for each own item that has some, when
+		// the topic is on (like the other topics, off means not in the email).
+		if ( in_array( 'competitors', $prefs['topics'], true ) ) {
+			$blocks = array_merge( $blocks, self::rival_blocks( $days, $prefs ) );
 		}
 
 		if ( ! $blocks ) {
@@ -475,6 +492,165 @@ class Cresume_Stats_Mail_Message {
 			'figures' => $figures,
 			'facts'   => $facts,
 			'tables'  => $tables,
+		);
+	}
+
+	/**
+	 * Blocks of the competitors of the own items in scope that have some.
+	 *
+	 * @param int   $days  Period of the figures (7 or 30).
+	 * @param array $prefs Choices.
+	 * @return array[]
+	 */
+	private static function rival_blocks( $days, array $prefs ) {
+		$with = array_fill_keys( Cresume_Stats_Rivals::item_ids_with_rivals(), true );
+
+		if ( ! $with ) {
+			return array();
+		}
+
+		$picked = ( 'picked' === $prefs['scope'] && $prefs['picked'] ) ? array_flip( array_map( 'intval', $prefs['picked'] ) ) : null;
+		$blocks = array();
+
+		foreach ( Cresume_Stats_Store::tracked_items() as $item ) {
+			$id = (int) $item->id;
+
+			if ( ! isset( $with[ $id ] ) || ( null !== $picked && ! isset( $picked[ $id ] ) ) ) {
+				continue;
+			}
+
+			$board = Cresume_Stats_Rival_Board::build( $item, $days );
+
+			if ( count( $board['rows'] ) > 1 ) {
+				$blocks[] = self::rival_block( $item, $board, $days );
+			}
+		}
+
+		return $blocks;
+	}
+
+	/**
+	 * The block of one own item against its competitors: four figures, the
+	 * head to head of the period by downloads and the opportunities.
+	 *
+	 * @param object $item  Own item row.
+	 * @param array  $board Cresume_Stats_Rival_Board::build().
+	 * @param int    $days  Period of the figures.
+	 * @return array heading, figures, facts, tables and notes (the
+	 *               opportunities, after the tables), like block().
+	 */
+	private static function rival_block( $item, array $board, $days ) {
+		$rows  = $board['rows'];
+		$you   = $rows[0];
+		$type  = (int) $item->type;
+		$place = 1;
+
+		foreach ( $rows as $row ) {
+			if ( ! $row['you'] && null !== $row['installs'] && (int) $row['installs'] > (int) $you['installs'] ) {
+				++$place;
+			}
+		}
+
+		$figures = array(
+			array(
+				'label' => __( 'Active installs', 'contributor-resume' ),
+				'value' => null === $you['installs'] ? '—' : number_format_i18n( (int) $you['installs'] ) . '+',
+				'delta' => '',
+				'dir'   => '',
+				/* translators: 1: place of your plugin by active installs, 2: plugins compared */
+				'sub'   => null === $you['installs'] ? '' : sprintf( __( '#%1$s of %2$s', 'contributor-resume' ), number_format_i18n( $place ), number_format_i18n( count( $rows ) ) ),
+			),
+			array(
+				'label' => __( 'Keywords where you rank better', 'contributor-resume' ),
+				/* translators: 1: a number, 2: the total it is part of */
+				'value' => $board['duels']['total'] ? sprintf( __( '%1$s of %2$s', 'contributor-resume' ), number_format_i18n( $board['duels']['won'] ), number_format_i18n( $board['duels']['total'] ) ) : '—',
+				'delta' => '',
+				'dir'   => '',
+				'sub'   => '',
+			),
+			array(
+				'label' => __( 'Top-10 places', 'contributor-resume' ),
+				/* translators: 1: a number, 2: the total it is part of */
+				'value' => $board['share']['places'] ? sprintf( __( '%1$s of %2$s', 'contributor-resume' ), number_format_i18n( $board['share']['own'] ), number_format_i18n( $board['share']['places'] ) ) : '—',
+				'delta' => '',
+				'dir'   => '',
+				'sub'   => '',
+			),
+			array(
+				/* translators: %s: period, e.g. "7 days" */
+				'label' => sprintf( __( 'Downloads · %s', 'contributor-resume' ), Cresume_Stats_Query::period_label( $days ) ),
+				'value' => null === $you['cur'] ? '—' : number_format_i18n( (int) $you['cur'] ),
+				'delta' => self::delta_text( $you['delta'] ),
+				'dir'   => self::delta_dir( $you['delta'] ),
+				'sub'   => '',
+			),
+		);
+
+		usort(
+			$rows,
+			function ( $a, $b ) {
+				return ( null === $b['cur'] ? -1 : (int) $b['cur'] ) <=> ( null === $a['cur'] ? -1 : (int) $a['cur'] );
+			}
+		);
+
+		$table = array();
+
+		foreach ( $rows as $row ) {
+			$name    = self::plain( Cresume_Stats_Query::short_name( (string) $row['name'] ) );
+			$table[] = array(
+				array(
+					/* translators: %s: name of your plugin or theme */
+					'text' => $row['you'] ? sprintf( __( '%s (you)', 'contributor-resume' ), $name ) : $name,
+					'url'  => self::org_url( $type, (string) $row['slug'] ),
+					'bold' => (bool) $row['you'],
+				),
+				array(
+					'text' => null === $row['installs'] ? '—' : number_format_i18n( (int) $row['installs'] ) . '+',
+					'num'  => true,
+				),
+				array(
+					'text' => null === $row['cur'] ? '—' : number_format_i18n( (int) $row['cur'] ),
+					'num'  => true,
+				),
+				array(
+					'text' => '' !== self::delta_text( $row['delta'] ) ? self::delta_text( $row['delta'] ) : '—',
+					'dir'  => self::delta_dir( $row['delta'] ),
+					'num'  => true,
+				),
+			);
+		}
+
+		$notes = array();
+
+		foreach ( array_slice( $board['opportunities'], 0, 4 ) as $opportunity ) {
+			$text = self::plain( Cresume_Stats_View::opportunity_text( $opportunity ) );
+
+			if ( '' !== $text ) {
+				$notes[] = $text;
+			}
+		}
+
+		return array(
+			/* translators: %s: name of your plugin or theme */
+			'heading' => sprintf( __( 'Competitors of %s', 'contributor-resume' ), self::plain( Cresume_Stats_Query::short_name( (string) $item->name ) ) ),
+			'figures' => $figures,
+			'facts'   => array(),
+			'notes'   => $notes ? array(
+				'title' => __( 'Opportunities', 'contributor-resume' ),
+				'lines' => $notes,
+			) : array(),
+			'tables'  => array(
+				array(
+					'title' => __( 'Head to head', 'contributor-resume' ),
+					'head'  => array(
+						Cresume_Stats_Store::TYPE_THEME === $type ? __( 'Theme', 'contributor-resume' ) : __( 'Plugin', 'contributor-resume' ),
+						__( 'Active installs', 'contributor-resume' ),
+						__( 'Downloads', 'contributor-resume' ),
+						__( 'Change', 'contributor-resume' ),
+					),
+					'rows'  => $table,
+				),
+			),
 		);
 	}
 
@@ -737,7 +913,7 @@ class Cresume_Stats_Mail_Message {
 
 			$item = $items[ $event['item_id'] ];
 
-			if ( in_array( $event['topic'], array( 'searches', 'tags' ), true ) ) {
+			if ( in_array( $event['topic'], array( 'searches', 'tags' ), true ) || ( 'competitors' === $event['topic'] && $event['keyword_id'] ) ) {
 				if ( null === $keywords ) {
 					$keywords = self::keyword_labels();
 					$linked   = Cresume_Stats_Store::linked_pairs();
@@ -876,6 +1052,7 @@ class Cresume_Stats_Mail_Message {
 			'rating'        => __( 'Rating', 'contributor-resume' ),
 			'support'       => __( 'Support', 'contributor-resume' ),
 			'compatibility' => __( 'Compatibility', 'contributor-resume' ),
+			'competitors'   => __( 'Competitors', 'contributor-resume' ),
 		);
 		$labels = array(
 			'forum'  => __( 'Open threads', 'contributor-resume' ),
@@ -1047,9 +1224,210 @@ class Cresume_Stats_Mail_Message {
 				}
 
 				return self::position_line( $event, $item, $keywords[ $event['keyword_id'] ], $line );
+
+			case 'competitors':
+				return self::rival_line( $event, $item, $keywords, $line );
 		}
 
 		return null;
+	}
+
+	/**
+	 * The line of a competitor alert (1.6.0). The name, the slug, the versions
+	 * and the reason come from WordPress.org through the collection: they are
+	 * text of other people, plain here and escaped by whoever prints the line.
+	 * Every line says whose competitor it is.
+	 *
+	 * @param array $event    Event.
+	 * @param array $item     name, slug and type of the own item.
+	 * @param array $keywords Labels of the keywords, by id.
+	 * @param array $line     The line, with its topic.
+	 * @return array|null
+	 */
+	private static function rival_line( array $event, array $item, array $keywords, array $line ) {
+		$code = Cresume_Stats_Events::rival_code( (string) $event['code'] );
+
+		if ( ! $code ) {
+			return null;
+		}
+
+		$data  = $event['data'];
+		$own   = $item['name'];
+		$slug  = ( isset( $data['slug'] ) && is_scalar( $data['slug'] ) ) ? (string) $data['slug'] : '';
+		$rival = ( isset( $data['name'] ) && is_scalar( $data['name'] ) ) ? self::plain( Cresume_Stats_Query::short_name( (string) $data['name'] ) ) : '';
+		$rival = '' !== $rival ? $rival : self::plain( $slug );
+		$label = '';
+
+		if ( '' === $rival ) {
+			return null;
+		}
+
+		if ( $event['keyword_id'] ) {
+			if ( ! isset( $keywords[ $event['keyword_id'] ] ) ) {
+				return null;
+			}
+
+			$label = $keywords[ $event['keyword_id'] ];
+		}
+
+		$to   = self::number( $data, 'to' );
+		$rto  = self::number( $data, 'rto' );
+		$text = '';
+		$dir  = '';
+		$rank = 0;
+		$gap  = 2;
+
+		switch ( $code[0] ) {
+			case 'passed':
+				$dir  = 'down';
+				$rank = 1;
+				/* translators: 1: search keyword or tag, 2: competitor, 3: your plugin, 4: place of the competitor, 5: place of your plugin */
+				$text = sprintf( __( '“%1$s”: %2$s passed %3$s (they are #%4$d, you are #%5$d)', 'contributor-resume' ), $label, $rival, $own, $rto, $to );
+
+				$line['lead'] = true;
+				break;
+
+			case 'behind':
+				$dir  = 'up';
+				$rank = 1;
+
+				if ( $rto > 0 ) {
+					/* translators: 1: search keyword or tag, 2: your plugin, 3: competitor, 4: place of your plugin, 5: place of the competitor */
+					$text = sprintf( __( '“%1$s”: %2$s passed %3$s (you are #%4$d, they are #%5$d)', 'contributor-resume' ), $label, $own, $rival, $to, $rto );
+				} else {
+					/* translators: 1: search keyword or tag, 2: your plugin, 3: competitor, 4: place of your plugin */
+					$text = sprintf( __( '“%1$s”: %2$s passed %3$s, which left the first 100 (you are #%4$d)', 'contributor-resume' ), $label, $own, $rival, $to );
+				}
+				break;
+
+			case 'top10in':
+				$dir  = 'warn';
+				$rank = 2;
+				/* translators: 1: search keyword, 2: competitor, 3: your plugin, 4: place of the competitor */
+				$text = sprintf( __( '“%1$s”: %2$s, a competitor of %3$s, entered the top 10 at #%4$d', 'contributor-resume' ), $label, $rival, $own, $rto );
+				break;
+
+			case 'top10out':
+				$dir  = 'up';
+				$rank = 2;
+
+				if ( $rto > 0 ) {
+					/* translators: 1: search keyword, 2: competitor, 3: your plugin, 4: place of the competitor */
+					$text = sprintf( __( '“%1$s”: %2$s, a competitor of %3$s, left the top 10, now at #%4$d', 'contributor-resume' ), $label, $rival, $own, $rto );
+				} else {
+					/* translators: 1: search keyword, 2: competitor, 3: your plugin */
+					$text = sprintf( __( '“%1$s”: %2$s, a competitor of %3$s, left the top 10 and the first 100', 'contributor-resume' ), $label, $rival, $own );
+				}
+				break;
+
+			case 'ranks':
+				$dir  = 'warn';
+				$rank = 2;
+				/* translators: 1: search keyword or tag, 2: competitor, 3: your plugin, 4: place of the competitor */
+				$text = sprintf( __( '“%1$s”: %2$s, a competitor of %3$s, now ranks at #%4$d', 'contributor-resume' ), $label, $rival, $own, $rto );
+				break;
+
+			case 'release':
+				$from = ( isset( $data['from'] ) && is_scalar( $data['from'] ) ) ? self::plain( (string) $data['from'] ) : '';
+				$new  = ( isset( $data['to'] ) && is_scalar( $data['to'] ) ) ? self::plain( (string) $data['to'] ) : '';
+
+				if ( '' === $new ) {
+					return null;
+				}
+
+				/* translators: 1: competitor, 2: your plugin, 3: version now, 4: version before */
+				$text = sprintf( __( '%1$s, a competitor of %2$s, released version %3$s (was %4$s)', 'contributor-resume' ), $rival, $own, $new, '' !== $from ? $from : '?' );
+				break;
+
+			case 'tested':
+				$theirs = ( isset( $data['theirs'] ) && is_scalar( $data['theirs'] ) ) ? self::plain( (string) $data['theirs'] ) : '';
+				$yours  = ( isset( $data['yours'] ) && is_scalar( $data['yours'] ) ) ? self::plain( (string) $data['yours'] ) : '';
+
+				if ( '' === $theirs ) {
+					return null;
+				}
+
+				$dir = 'warn';
+				/* translators: 1: competitor, 2: your plugin, 3: its Tested up to, 4: yours */
+				$text = sprintf( __( '%1$s, a competitor of %2$s, is tested up to WordPress %3$s (%2$s: %4$s)', 'contributor-resume' ), $rival, $own, $theirs, '' !== $yours ? $yours : '?' );
+
+				$line['lead'] = true;
+				break;
+
+			case 'tier':
+				$from = number_format_i18n( self::number( $data, 'from' ) ) . '+';
+				$now  = number_format_i18n( $to ) . '+';
+
+				if ( $to > self::number( $data, 'from' ) ) {
+					/* translators: 1: competitor, 2: your plugin, 3: active installs before, 4: active installs now */
+					$text = sprintf( __( '%1$s, a competitor of %2$s: active installs up from %3$s to %4$s', 'contributor-resume' ), $rival, $own, $from, $now );
+				} else {
+					/* translators: 1: competitor, 2: your plugin, 3: active installs before, 4: active installs now */
+					$text = sprintf( __( '%1$s, a competitor of %2$s: active installs down from %3$s to %4$s', 'contributor-resume' ), $rival, $own, $from, $now );
+				}
+				break;
+
+			case 'rating':
+				$from = isset( $data['from'] ) && is_numeric( $data['from'] ) ? (float) $data['from'] : 0.0;
+				$now  = isset( $data['to'] ) && is_numeric( $data['to'] ) ? (float) $data['to'] : 0.0;
+
+				if ( $now > $from ) {
+					/* translators: 1: competitor, 2: your plugin, 3: average rating before, 4: average rating now */
+					$text = sprintf( __( '%1$s, a competitor of %2$s: average rating up from %3$s to %4$s', 'contributor-resume' ), $rival, $own, number_format_i18n( $from, 1 ), number_format_i18n( $now, 1 ) );
+				} else {
+					/* translators: 1: competitor, 2: your plugin, 3: average rating before, 4: average rating now */
+					$text = sprintf( __( '%1$s, a competitor of %2$s: average rating down from %3$s to %4$s', 'contributor-resume' ), $rival, $own, number_format_i18n( $from, 1 ), number_format_i18n( $now, 1 ) );
+				}
+				break;
+
+			case 'spike':
+				$dir = 'warn';
+				/* translators: 1: competitor, 2: your plugin, 3: change in %, 4: period, e.g. "7 days" */
+				$text = sprintf( __( '%1$s, a competitor of %2$s: downloads up %3$s in the last %4$s, with no new version', 'contributor-resume' ), $rival, $own, number_format_i18n( self::number( $data, 'pct' ) ) . '%', Cresume_Stats_Query::period_label( Cresume_Stats_Events::SPIKE_DAYS ) );
+				break;
+
+			case 'stale':
+				$months = self::number( $data, 'months' );
+
+				if ( $months < 1 ) {
+					return null;
+				}
+
+				$dir = 'up';
+				/* translators: 1: competitor, 2: your plugin, 3: months */
+				$text = sprintf( _n( '%1$s, a competitor of %2$s, has not been updated for %3$d month', '%1$s, a competitor of %2$s, has not been updated for %3$d months', $months, 'contributor-resume' ), $rival, $own, $months );
+				break;
+
+			case 'closed':
+				$on     = ( isset( $data['on'] ) && is_string( $data['on'] ) && 1 === preg_match( '/^\d{4}-\d{2}-\d{2}$/', $data['on'] ) ) ? $data['on'] : '';
+				$reason = Cresume_Stats_Rivals::reason_label( ( isset( $data['reason'] ) && is_scalar( $data['reason'] ) ) ? (string) $data['reason'] : '' );
+				$dir    = 'up';
+
+				if ( '' !== $on ) {
+					/* translators: 1: competitor, 2: your plugin, 3: date, 4: reason */
+					$text = sprintf( __( '%1$s, a competitor of %2$s, was closed on WordPress.org on %3$s: %4$s', 'contributor-resume' ), $rival, $own, Cresume_Stats_Query::date( $on ), $reason );
+				} else {
+					/* translators: 1: competitor, 2: your plugin, 3: reason */
+					$text = sprintf( __( '%1$s, a competitor of %2$s, was closed on WordPress.org: %3$s', 'contributor-resume' ), $rival, $own, $reason );
+				}
+
+				$line['lead'] = true;
+				break;
+
+			default:
+				return null;
+		}
+
+		if ( 1 === preg_match( '/^[a-z0-9][a-z0-9._-]*$/i', $slug ) ) {
+			$line['url']  = self::org_url( $item['type'], $slug );
+			$line['link'] = 'org';
+		}
+
+		$line['dir']  = $dir;
+		$line['rank'] = $rank;
+		$line['text'] = in_array( $code[0], array( 'stale', 'closed', 'tested', 'spike' ), true ) ? $text : self::with_since( $text, $event, $gap );
+
+		return $line;
 	}
 
 	/**
@@ -1546,6 +1924,14 @@ class Cresume_Stats_Mail_Message {
 			$h .= self::html_table( $table );
 		}
 
+		if ( ! empty( $block['notes'] ) ) {
+			$h .= '<p style="margin:16px 0 4px;font-size:12px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;color:#50575e;">' . self::text( $block['notes']['title'] ) . '</p>';
+
+			foreach ( $block['notes']['lines'] as $note ) {
+				$h .= '<p style="margin:4px 0 0;font-size:13px;">' . self::text( $note ) . '</p>';
+			}
+		}
+
 		return $h;
 	}
 
@@ -1574,6 +1960,8 @@ class Cresume_Stats_Mail_Message {
 
 				if ( '' !== $dir ) {
 					$content = '<span style="color:' . self::color( $dir ) . ';font-weight:600;">' . $content . '</span>';
+				} elseif ( ! empty( $cell['bold'] ) ) {
+					$content = '<strong>' . $content . '</strong>';
 				}
 
 				$h .= '<td valign="top" style="padding:6px 8px 6px 0;border-top:1px solid ' . self::RULE . ';font-size:13px;' . ( ! empty( $cell['num'] ) ? 'text-align:right;white-space:nowrap;' : 'word-break:break-word;' ) . '">' . $content . '</td>';
@@ -1689,6 +2077,15 @@ class Cresume_Stats_Mail_Message {
 						}
 
 						$t[] = '   - ' . implode( ' · ', $cells );
+					}
+				}
+
+				if ( ! empty( $block['notes'] ) ) {
+					$t[] = '';
+					$t[] = '  ' . self::plain( $block['notes']['title'] );
+
+					foreach ( $block['notes']['lines'] as $note ) {
+						$t[] = '   - ' . self::plain( $note );
 					}
 				}
 

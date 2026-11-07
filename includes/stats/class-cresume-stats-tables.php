@@ -223,9 +223,12 @@ class Cresume_Stats_Items_Table extends Cresume_Stats_Table {
 
 		$columns['best'] = __( 'Best position', 'contributor-resume' );
 
-		// A quick look reads neither version adoption nor positions.
+		// Competitors (1.6.0): the score of the duels, for the items that have some.
+		$columns['duels'] = __( 'You rank better', 'contributor-resume' );
+
+		// A quick look reads neither version adoption nor positions, and has no competitors.
 		if ( ! empty( $this->state['peek'] ) ) {
-			unset( $columns['latest'], $columns['best'] );
+			unset( $columns['latest'], $columns['best'], $columns['duels'] );
 		}
 
 		return $columns;
@@ -246,6 +249,7 @@ class Cresume_Stats_Items_Table extends Cresume_Stats_Table {
 			'support'   => array( 'support', true ),
 			'latest'    => array( 'latest', true ),
 			'best'      => array( 'best', false ),
+			'duels'     => array( 'duels', true ),
 		);
 	}
 
@@ -290,9 +294,34 @@ class Cresume_Stats_Items_Table extends Cresume_Stats_Table {
 				return $row['latest']['share'];
 			case 'best':
 				return $row['best'] ? $row['best']['position'] : null;
+			case 'duels':
+				$duels = $this->duels_of( $row );
+				return $duels && $duels['total'] ? $duels['won'] / $duels['total'] : null;
 			default:
 				return $row['installs'];
 		}
+	}
+
+	/**
+	 * Duels of an item against its competitors, or null without any.
+	 *
+	 * @param array $row Item.
+	 * @return array|null won and total.
+	 */
+	private function duels_of( array $row ) {
+		static $counts = null;
+
+		if ( null === $counts ) {
+			$counts = Cresume_Stats_Rivals::counts_by_item( (int) $this->state['type'] );
+		}
+
+		if ( empty( $counts[ (string) $row['slug'] ] ) ) {
+			return null;
+		}
+
+		$item = Cresume_Stats_Store::item( (int) $row['id'] );
+
+		return $item ? Cresume_Stats_Rival_Board::build( $item, (int) $this->state['days'] )['duels'] : null;
 	}
 
 	/**
@@ -349,6 +378,20 @@ class Cresume_Stats_Items_Table extends Cresume_Stats_Table {
 
 			case 'latest':
 				return $this->latest_cell( $item );
+
+			case 'duels':
+				$duels = $this->duels_of( $item );
+
+				if ( ! $duels ) {
+					return '<span class="cresume-stats-muted">—</span>';
+				}
+
+				return sprintf(
+					'<a href="%1$s">%2$s</a>',
+					esc_url( Cresume_Stats_Admin::view_url( $this->state, array( 'view' => 'competitors', 'item' => $item['id'] ) ) ),
+					/* translators: 1: keywords where you rank better than a competitor, 2: keywords where you or it rank in the first 100 */
+					esc_html( sprintf( __( 'in %1$s of %2$s', 'contributor-resume' ), number_format_i18n( $duels['won'] ), number_format_i18n( $duels['total'] ) ) )
+				);
 
 			case 'best':
 				if ( ! $item['best'] ) {
@@ -431,6 +474,84 @@ class Cresume_Stats_Rankings_Table extends Cresume_Stats_Table {
 
 		$this->items_by_id = $items;
 		$this->tags        = (bool) $tags;
+		$this->rivals      = Cresume_Stats_Rivals::map( (int) $state['type'] );
+		$this->names       = array();
+
+		foreach ( Cresume_Stats_Store::rival_items( (int) $state['type'] ) as $rival ) {
+			$this->names[ (string) $rival->slug ] = (string) $rival->name;
+		}
+
+		foreach ( $items as $item ) {
+			$this->names[ (string) $item['slug'] ] = (string) $item['name'];
+		}
+	}
+
+	/**
+	 * Competitors of each tracked item (Cresume_Stats_Rivals::map()).
+	 *
+	 * @var array
+	 */
+	private $rivals;
+
+	/**
+	 * Names of the competitors and of the own items, by slug.
+	 *
+	 * @var string[]
+	 */
+	private $names;
+
+	/**
+	 * Places in the last whole list of each keyword, by slug.
+	 *
+	 * @var array
+	 */
+	private $places = array();
+
+	/**
+	 * Where the competitors of the item of a row rank in its keyword: «Name
+	 * #3» chips, best first, from the whole list of the last reading.
+	 *
+	 * @param array $row Ranking.
+	 * @return string HTML.
+	 */
+	private function rival_chips( array $row ) {
+		if ( empty( $this->rivals[ (int) $row['item_id'] ] ) ) {
+			return '';
+		}
+
+		$keyword_id = (int) $row['keyword_id'];
+
+		if ( ! isset( $this->places[ $keyword_id ] ) ) {
+			$this->places[ $keyword_id ] = array();
+
+			foreach ( Cresume_Stats_Store::keyword_listing( $keyword_id )['list'] as $index => $place ) {
+				if ( is_array( $place ) && isset( $place[0] ) && is_string( $place[0] ) && ! isset( $this->places[ $keyword_id ][ $place[0] ] ) ) {
+					$this->places[ $keyword_id ][ $place[0] ] = $index + 1;
+				}
+			}
+		}
+
+		$found = array();
+
+		foreach ( $this->rivals[ (int) $row['item_id'] ] as $slug ) {
+			if ( isset( $this->places[ $keyword_id ][ $slug ] ) ) {
+				$found[ $slug ] = $this->places[ $keyword_id ][ $slug ];
+			}
+		}
+
+		if ( ! $found ) {
+			return '';
+		}
+
+		asort( $found );
+		$chips = '';
+
+		foreach ( $found as $slug => $place ) {
+			$name   = isset( $this->names[ $slug ] ) ? Cresume_Stats_View::label( $this->names[ $slug ], 18 ) : $slug;
+			$chips .= '<span class="cresume-stats-chip">' . esc_html( $name . ' #' . number_format_i18n( $place ) ) . '</span>';
+		}
+
+		return '<span class="cresume-stats-rival-chips">' . $chips . '</span>';
 	}
 
 	/**
@@ -539,7 +660,7 @@ class Cresume_Stats_Rankings_Table extends Cresume_Stats_Table {
 
 			case 'position':
 				$class = ( $row['position'] && $row['position'] <= 3 ) ? ' cresume-stats-top' : '';
-				return '<strong class="cresume-stats-position' . esc_attr( $class ) . '">' . esc_html( Cresume_Stats_View::position_text( $row['position'] ) ) . '</strong>';
+				return '<strong class="cresume-stats-position' . esc_attr( $class ) . '">' . esc_html( Cresume_Stats_View::position_text( $row['position'] ) ) . '</strong>' . $this->rival_chips( $row );
 
 			case 'change':
 				return $this->change_cell( $row );
@@ -621,5 +742,272 @@ class Cresume_Stats_Rankings_Table extends Cresume_Stats_Table {
 		}
 
 		esc_html_e( 'No search keywords yet. Choose a plugin above and add the searches people use to find it.', 'contributor-resume' );
+	}
+}
+
+/**
+ * Competitors: the own item and its competitors head to head (1.6.0).
+ */
+class Cresume_Stats_Rivals_Table extends Cresume_Stats_Table {
+
+	/**
+	 * Keywords of the own item with data, for the «Your keywords» column.
+	 *
+	 * @var int
+	 */
+	private $of;
+
+	/**
+	 * Tested up to of the own item, to mark the competitors ahead of it.
+	 *
+	 * @var string
+	 */
+	private $tested;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param array[] $rows   Rows of Cresume_Stats_Rival_Board::rows() with the
+	 *                        duels of each (won, lost, shared).
+	 * @param array   $state  Validated view state.
+	 * @param int     $of     Keywords with data.
+	 */
+	public function __construct( array $rows, array $state, $of ) {
+		parent::__construct( $rows, $state );
+
+		$this->of     = (int) $of;
+		$this->tested = '';
+
+		foreach ( $rows as $row ) {
+			if ( $row['you'] ) {
+				$this->tested = (string) $row['tested'];
+			}
+		}
+	}
+
+	/**
+	 * Columns.
+	 *
+	 * @return array
+	 */
+	public function get_columns() {
+		$columns = array(
+			'name'     => Cresume_Stats_Store::TYPE_THEME === $this->state['type'] ? __( 'Theme', 'contributor-resume' ) : __( 'Plugin', 'contributor-resume' ),
+			'installs' => __( 'Active installs', 'contributor-resume' ),
+			'cur'      => __( 'Downloads', 'contributor-resume' ),
+			'delta'    => __( 'Change', 'contributor-resume' ),
+			'rating'   => __( 'Rating', 'contributor-resume' ),
+			'support'  => __( 'Support resolved', 'contributor-resume' ),
+			'updated'  => __( 'Updated', 'contributor-resume' ),
+			'tested'   => __( 'Tested up to', 'contributor-resume' ),
+			'shared'   => __( 'Your keywords', 'contributor-resume' ),
+			'duels'    => __( 'You rank better', 'contributor-resume' ),
+		);
+
+		if ( Cresume_Stats_Store::TYPE_THEME === $this->state['type'] ) {
+			unset( $columns['support'], $columns['tested'] );
+		}
+
+		return $columns;
+	}
+
+	/**
+	 * Sortable columns: [orderby, descending first].
+	 *
+	 * @return array
+	 */
+	protected function get_sortable_columns() {
+		return array(
+			'name'     => array( 'name', false ),
+			'installs' => array( 'installs', true ),
+			'cur'      => array( 'cur', true ),
+			'delta'    => array( 'delta', true ),
+			'rating'   => array( 'rating', true ),
+			'support'  => array( 'support', true ),
+			'updated'  => array( 'updated', true ),
+			'shared'   => array( 'shared', true ),
+			'duels'    => array( 'duels', true ),
+		);
+	}
+
+	/**
+	 * Default sort: downloads of the period.
+	 *
+	 * @return string
+	 */
+	protected function default_orderby() {
+		return 'cur';
+	}
+
+	/**
+	 * Primary column.
+	 *
+	 * @return string
+	 */
+	protected function get_default_primary_column_name() {
+		return 'name';
+	}
+
+	/**
+	 * Value a row is sorted by.
+	 *
+	 * @param array  $row     Row.
+	 * @param string $orderby Column.
+	 * @return mixed
+	 */
+	protected function sort_value( array $row, $orderby ) {
+		switch ( $orderby ) {
+			case 'name':
+				return Cresume_Stats_Query::short_name( $row['name'] );
+			case 'support':
+				return ( null === $row['threads'] || ! $row['threads'] ) ? null : $row['resolved'] / $row['threads'];
+			case 'duels':
+				return $row['you'] ? null : $row['won'] - $row['lost'];
+			case 'shared':
+				return $row['you'] ? null : $row['shared'];
+			case 'updated':
+				return $row['updated'] ? $row['updated'] : null;
+		}
+
+		return isset( $row[ $orderby ] ) ? $row[ $orderby ] : null;
+	}
+
+	/**
+	 * Highlight the row of the own item.
+	 *
+	 * @param array $item Row.
+	 */
+	public function single_row( $item ) {
+		echo '<tr' . ( $item['you'] ? ' class="cresume-stats-row-you"' : '' ) . '>';
+		$this->single_row_columns( $item );
+		echo '</tr>';
+	}
+
+	/**
+	 * Cells.
+	 *
+	 * @param array  $row    Row.
+	 * @param string $column Column.
+	 * @return string HTML.
+	 */
+	protected function column_default( $row, $column ) {
+		$none = '<span class="cresume-stats-muted">&mdash;</span>';
+
+		switch ( $column ) {
+			case 'name':
+				return $this->name_cell( $row );
+
+			case 'installs':
+				return null === $row['installs'] ? $none : esc_html( number_format_i18n( $row['installs'] ) . '+' );
+
+			case 'cur':
+				return null === $row['cur'] ? $none : esc_html( number_format_i18n( $row['cur'] ) );
+
+			case 'delta':
+				return null === $row['delta'] ? $none : Cresume_Stats_View::delta_cell( $row['delta'] );
+
+			case 'rating':
+				return null === $row['rating']
+					? $none
+					: esc_html( number_format_i18n( $row['rating'], 1 ) ) . ' ★ <span class="cresume-stats-sub">(' . esc_html( number_format_i18n( $row['num_ratings'] ) ) . ')</span>';
+
+			case 'support':
+				if ( null === $row['threads'] || null === $row['resolved'] ) {
+					return $none;
+				}
+
+				if ( ! $row['threads'] ) {
+					return '<span class="cresume-stats-sub">' . esc_html__( 'No threads', 'contributor-resume' ) . '</span>';
+				}
+
+				return esc_html( number_format_i18n( $row['resolved'] * 100 / $row['threads'] ) . '%' ) . ' <span class="cresume-stats-sub">' . esc_html( number_format_i18n( $row['resolved'] ) . '/' . number_format_i18n( $row['threads'] ) ) . '</span>';
+
+			case 'updated':
+				/* translators: %s: time since, such as «3 days» */
+				return $row['updated'] ? esc_html( sprintf( __( '%s ago', 'contributor-resume' ), human_time_diff( $row['updated'] ) ) ) : $none;
+
+			case 'tested':
+				if ( '' === $row['tested'] ) {
+					return $none;
+				}
+
+				$ahead = ! $row['you'] && '' !== $this->tested && version_compare( $row['tested'], $this->tested, '>' );
+
+				return $ahead ? '<span class="cresume-stats-chip cresume-stats-chip--warn">' . esc_html( $row['tested'] ) . '</span>' : esc_html( $row['tested'] );
+
+			case 'shared':
+				/* translators: 1: keywords where it ranks, 2: keywords with data */
+				return $row['you'] ? $none : esc_html( sprintf( __( '%1$s of %2$s', 'contributor-resume' ), number_format_i18n( $row['shared'] ), number_format_i18n( $this->of ) ) );
+
+			case 'duels':
+				if ( $row['you'] ) {
+					return $none;
+				}
+
+				$class = $row['won'] > $row['lost'] ? 'up' : ( $row['won'] < $row['lost'] ? 'down' : 'flat' );
+
+				if ( $row['leader'] ) {
+					return '<span class="cresume-stats-sub">' . esc_html__( 'leader', 'contributor-resume' ) . '</span>';
+				}
+
+				if ( ! $row['won'] && ! $row['lost'] ) {
+					return $none;
+				}
+
+				/* translators: 1: keywords where you rank better than this competitor, 2: keywords where you or it rank in the first 100 */
+				return '<span class="cresume-stats-delta cresume-stats-delta--' . esc_attr( $class ) . '">' . esc_html( sprintf( __( 'in %1$s of %2$s', 'contributor-resume' ), number_format_i18n( $row['won'] ), number_format_i18n( $row['won'] + $row['lost'] ) ) ) . '</span>';
+		}
+
+		return '';
+	}
+
+	/**
+	 * Icon, name and marks of a row.
+	 *
+	 * @param array $row Row.
+	 * @return string HTML.
+	 */
+	private function name_cell( array $row ) {
+		$is_theme = Cresume_Stats_Store::TYPE_THEME === $this->state['type'];
+		$icon     = '' !== $row['icon']
+			? sprintf( '<img class="cresume-stats-icon" src="%s" alt="" width="32" height="32" loading="lazy" />', esc_url( $row['icon'] ) )
+			: '<span class="cresume-stats-icon cresume-stats-icon--empty" aria-hidden="true"></span>';
+		$url      = $row['you']
+			? Cresume_Stats_Admin::view_url( $this->state, array( 'view' => 'item', 'item' => $row['id'] ) )
+			: 'https://wordpress.org/' . ( $is_theme ? 'themes' : 'plugins' ) . '/' . rawurlencode( $row['slug'] ) . '/';
+		$marks    = '';
+
+		if ( $row['you'] ) {
+			$marks .= ' <span class="cresume-stats-chip cresume-stats-chip--info">' . esc_html__( 'You', 'contributor-resume' ) . '</span>';
+		} elseif ( $row['own'] ) {
+			$marks .= ' <span class="cresume-stats-chip">' . esc_html__( 'Yours', 'contributor-resume' ) . '</span>';
+		}
+
+		if ( $row['leader'] ) {
+			$marks .= ' <span class="cresume-stats-chip cresume-stats-chip--info">' . esc_html__( 'Leader', 'contributor-resume' ) . '</span>';
+		}
+
+		if ( 1 === $row['status'] ) {
+			$marks .= ' <span class="cresume-stats-chip cresume-stats-chip--warn">' . esc_html( Cresume_Stats_Rivals::reason_label( $row['reason'] ) ) . '</span>';
+		} elseif ( 2 === $row['status'] ) {
+			$marks .= ' <span class="cresume-stats-chip cresume-stats-chip--warn">' . esc_html__( 'Not found on WordPress.org', 'contributor-resume' ) . '</span>';
+		}
+
+		return sprintf(
+			'<span class="cresume-stats-item">%1$s<span><a class="row-title" href="%2$s"%3$s>%4$s</a>%5$s<span class="cresume-stats-sub">%6$s</span></span></span>',
+			$icon,
+			esc_url( $url ),
+			$row['you'] ? '' : ' target="_blank" rel="noopener noreferrer"',
+			esc_html( Cresume_Stats_Query::short_name( $row['name'] ) ),
+			$marks,
+			esc_html( $row['slug'] )
+		);
+	}
+
+	/**
+	 * Nothing to show.
+	 */
+	public function no_items() {
+		esc_html_e( 'No competitors yet.', 'contributor-resume' );
 	}
 }

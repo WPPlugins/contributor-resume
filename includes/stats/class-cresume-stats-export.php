@@ -31,7 +31,7 @@ class Cresume_Stats_Export {
 	 *
 	 * @var string[]
 	 */
-	const DATASETS = array( 'daily', 'searches', 'tags', 'tops', 'versions' );
+	const DATASETS = array( 'daily', 'searches', 'tags', 'tops', 'versions', 'competitors', 'duels' );
 
 	/**
 	 * Periods accepted, in days (0 = the whole history).
@@ -125,6 +125,14 @@ class Cresume_Stats_Export {
 
 			case 'versions':
 				$this->versions( $out, $this->items( $types, $item ), $from, $to );
+				break;
+
+			case 'competitors':
+				$this->competitors( $out, $types, $item, $days ? $days : 30 );
+				break;
+
+			case 'duels':
+				$this->duels( $out, $types, $item );
 				break;
 
 			default:
@@ -343,6 +351,115 @@ class Cresume_Stats_Export {
 		}
 
 		return $names;
+	}
+
+	/**
+	 * Own items with competitors: the one asked for, or every tracked one of
+	 * the types.
+	 *
+	 * @param int[]       $types Types.
+	 * @param object|null $item  One item, or null.
+	 * @return object[]
+	 */
+	private static function rival_owners( array $types, $item ) {
+		$owners = array();
+		$list   = array();
+
+		if ( $item ) {
+			$list = 1 === (int) $item->role ? array( $item ) : array();
+		} else {
+			foreach ( $types as $type ) {
+				$list = array_merge( $list, Cresume_Stats_Store::tracked_items_of_type( $type ) );
+			}
+		}
+
+		foreach ( $list as $own ) {
+			$choice = Cresume_Stats_Rivals::of( (int) $own->type, $own->slug );
+
+			if ( $choice['r'] ) {
+				$owners[] = Cresume_Stats_Store::item( (int) $own->id );
+			}
+		}
+
+		return array_filter( $owners );
+	}
+
+	/**
+	 * Competitors (1.6.0): each one against its own item, with the figures of
+	 * the period (30 days when the whole history is asked for).
+	 *
+	 * @param resource    $out   Output stream.
+	 * @param int[]       $types Types.
+	 * @param object|null $item  One item, or null.
+	 * @param int         $days  Period.
+	 */
+	private function competitors( $out, array $types, $item, $days ) {
+		$status = array(
+			0 => 'listed',
+			1 => 'closed',
+			2 => 'not_found',
+		);
+
+		self::put( $out, array( 'date', 'type', 'item', 'competitor', 'name', 'leader', 'status', 'installs', 'downloads', 'downloads_before', 'change_percent', 'rating', 'ratings', 'support_threads', 'support_resolved', 'version', 'tested', 'last_updated' ) );
+
+		foreach ( self::rival_owners( $types, $item ) as $own ) {
+			foreach ( array_slice( Cresume_Stats_Rival_Board::rows( $own, $days ), 1 ) as $row ) {
+				self::put(
+					$out,
+					array(
+						gmdate( 'Y-m-d' ),
+						Cresume_Stats_Store::type_key( (int) $own->type ),
+						$own->slug,
+						$row['slug'],
+						$row['name'],
+						$row['leader'] ? 1 : 0,
+						null !== $row['status'] && isset( $status[ $row['status'] ] ) ? $status[ $row['status'] ] : null,
+						$row['installs'],
+						$row['cur'],
+						$row['prev'],
+						null === $row['delta'] ? null : round( $row['delta'], 1 ),
+						$row['rating'],
+						$row['num_ratings'],
+						$row['threads'],
+						$row['resolved'],
+						'' !== $row['version'] ? $row['version'] : null,
+						'' !== $row['tested'] ? $row['tested'] : null,
+						$row['updated'] ? gmdate( 'Y-m-d H:i:s', $row['updated'] ) : null,
+					)
+				);
+			}
+		}
+	}
+
+	/**
+	 * Keyword positions against the competitors (1.6.0): the place of the own
+	 * item and of each competitor in every keyword with data, from the last
+	 * reading, and whether the own item ranks better (1), worse (0) or neither
+	 * is in the first 100 (empty).
+	 *
+	 * @param resource    $out   Output stream.
+	 * @param int[]       $types Types.
+	 * @param object|null $item  One item, or null.
+	 */
+	private function duels( $out, array $types, $item ) {
+		self::put( $out, array( 'date', 'type', 'item', 'keyword', 'kind', 'plugin', 'position', 'in_first_100', 'you_rank_better' ) );
+
+		foreach ( self::rival_owners( $types, $item ) as $own ) {
+			$rows = Cresume_Stats_Rival_Board::rows( $own, 30 );
+
+			foreach ( Cresume_Stats_Rival_Board::keywords( $own, $rows ) as $keyword ) {
+				$kind = Cresume_Stats_Store::KIND_TAG === $keyword['kind'] ? 'tag' : 'search';
+				$base = array( gmdate( 'Y-m-d' ), Cresume_Stats_Store::type_key( (int) $own->type ), $own->slug, $keyword['label'], $kind );
+
+				self::put( $out, array_merge( $base, array( $own->slug, $keyword['own'] > 0 ? $keyword['own'] : null, $keyword['own'] > 0 ? 1 : 0, null ) ) );
+
+				foreach ( $keyword['rivals'] as $slug => $place ) {
+					$result = Cresume_Stats_Rival_Board::duel_result( $keyword['own'], $place );
+
+					self::put( $out, array_merge( $base, array( $slug, $place > 0 ? $place : null, $place > 0 ? 1 : 0, 1 === $result ? 1 : ( -1 === $result ? 0 : null ) ) ) );
+				}
+			}
+		}
 	}
 
 	/**

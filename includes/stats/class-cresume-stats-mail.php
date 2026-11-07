@@ -86,6 +86,23 @@ class Cresume_Stats_Mail {
 	const JUMPS = array( 3, 5, 10 );
 
 	/**
+	 * Topics of the emails before 1.6.0. Choices saved then have no `seen`
+	 * list, and a topic that is not in this one is new to them (see sanitize()).
+	 *
+	 * @var string[]
+	 */
+	const LEGACY_TOPICS = array( 'downloads', 'installs', 'searches', 'tags', 'reviews', 'rating', 'support', 'compatibility' );
+
+	/**
+	 * Which overtakes an email tells (1.6.0): for a plugin or theme with
+	 * competitors, none of the neighbours' (its competitors' are told in the
+	 * Competitors group), or all of them as before.
+	 *
+	 * @var string[]
+	 */
+	const OVERTAKES = array( 'rivals', 'all' );
+
+	/**
 	 * Days of events a schedule can tell (the daily one covers days the
 	 * collection skipped, the monthly one a month).
 	 *
@@ -154,10 +171,12 @@ class Cresume_Stats_Mail {
 			'daily'   => 'off',
 			'weekly'  => 'off',
 			'monthly' => 'off',
-			'topics'  => Cresume_Stats_Events::TOPICS,
-			'scope'   => 'all',
-			'picked'  => array(),
-			'jump'    => 5,
+			'topics'    => Cresume_Stats_Events::TOPICS,
+			'seen'      => Cresume_Stats_Events::TOPICS,
+			'scope'     => 'all',
+			'picked'    => array(),
+			'jump'      => 5,
+			'overtakes' => 'rivals',
 		);
 	}
 
@@ -190,9 +209,23 @@ class Cresume_Stats_Mail {
 			$out[ $schedule ] = in_array( $mode, self::MODES, true ) ? $mode : 'off';
 		}
 
+		// A topic the choices did not know when they were saved comes on: a new
+		// topic would otherwise stay off for whoever saved before it existed.
+		// `seen` is the list of topics the form showed (the form sends it), and
+		// choices saved before 1.6.0 knew LEGACY_TOPICS.
 		if ( array_key_exists( 'topics', $raw ) ) {
-			$given         = is_array( $raw['topics'] ) ? array_map( 'strval', array_filter( $raw['topics'], 'is_scalar' ) ) : array();
-			$out['topics'] = array_values( array_intersect( Cresume_Stats_Events::TOPICS, $given ) );
+			$given = is_array( $raw['topics'] ) ? array_map( 'strval', array_filter( $raw['topics'], 'is_scalar' ) ) : array();
+			$seen  = ( isset( $raw['seen'] ) && is_array( $raw['seen'] ) ) ? array_intersect( Cresume_Stats_Events::TOPICS, array_map( 'strval', array_filter( $raw['seen'], 'is_scalar' ) ) ) : array();
+
+			// Nothing known (no list, an empty one or only made-up topics) is a
+			// form or a choice from before 1.6.0, not «every topic is new».
+			$seen          = $seen ? $seen : self::LEGACY_TOPICS;
+			$fresh         = array_diff( Cresume_Stats_Events::TOPICS, $seen );
+			$out['topics'] = array_values( array_intersect( Cresume_Stats_Events::TOPICS, array_merge( $given, $fresh ) ) );
+		}
+
+		if ( isset( $raw['overtakes'] ) && is_string( $raw['overtakes'] ) && in_array( $raw['overtakes'], self::OVERTAKES, true ) ) {
+			$out['overtakes'] = $raw['overtakes'];
 		}
 
 		// Only the exact figures offered: «5abc» or «-1» are not 5 or 1.
@@ -596,19 +629,40 @@ class Cresume_Stats_Mail {
 	}
 
 	/**
+	 * Own items whose overtakes a user does not want told: the ones with
+	 * competitors, unless the user asked for every overtake.
+	 *
+	 * @param array $prefs Choices.
+	 * @return array id => true.
+	 */
+	private static function quiet( array $prefs ) {
+		if ( 'all' === $prefs['overtakes'] ) {
+			return array();
+		}
+
+		return array_fill_keys( Cresume_Stats_Rivals::item_ids_with_rivals(), true );
+	}
+
+	/**
 	 * The events a user chose to hear about: their topics, their plugins and
-	 * themes, and a jump of their size for the positions that move by places.
+	 * themes, a jump of their size for the positions that move by places, and
+	 * no overtakes of the items in $quiet.
 	 *
 	 * @param array[] $events Events (Cresume_Stats_Store::events_after()).
 	 * @param array   $prefs  Choices.
 	 * @param array   $scope  Ids in scope (see scope()).
+	 * @param array   $quiet  Ids whose overtakes are left out (see quiet()).
 	 * @return array[]
 	 */
-	private static function filter( array $events, array $prefs, array $scope ) {
+	private static function filter( array $events, array $prefs, array $scope, array $quiet = array() ) {
 		$out = array();
 
 		foreach ( $events as $event ) {
 			if ( ! in_array( $event['topic'], $prefs['topics'], true ) || ! isset( $scope[ $event['item_id'] ] ) ) {
+				continue;
+			}
+
+			if ( isset( $quiet[ $event['item_id'] ] ) && in_array( $event['code'], array( 'overtaken', 'overtook' ), true ) ) {
 				continue;
 			}
 
@@ -683,6 +737,7 @@ class Cresume_Stats_Mail {
 		}
 
 		$scope   = self::scope( $prefs );
+		$quiet   = self::quiet( $prefs );
 		$payload = array();
 		$cursors = array();
 		$seen    = array();
@@ -703,7 +758,7 @@ class Cresume_Stats_Mail {
 			// The events go once, with the longest window that includes them.
 			$own = array();
 
-			foreach ( self::filter( $fetch, $prefs, $scope ) as $event ) {
+			foreach ( self::filter( $fetch, $prefs, $scope, $quiet ) as $event ) {
 				if ( ! isset( $seen[ $event['id'] ] ) ) {
 					$seen[ $event['id'] ] = true;
 					$own[]                = $event;
@@ -849,7 +904,7 @@ class Cresume_Stats_Mail {
 		$payload = array(
 			'weekly' => array(
 				'mode'   => 'summary',
-				'events' => self::filter( $events, $prefs, self::scope( $prefs ) ),
+				'events' => self::filter( $events, $prefs, self::scope( $prefs ), self::quiet( $prefs ) ),
 			),
 		);
 
