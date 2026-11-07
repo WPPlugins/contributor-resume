@@ -420,12 +420,15 @@ class Cresume_Stats_Fetcher extends Cresume_API_Client {
 	 * @param int    $type  Type constant.
 	 * @param string $query Text typed, already trimmed and cut to SEARCH_MAX.
 	 * @return array|WP_Error ['results' => int, 'list' => [['slug', 'name',
-	 *                        'icon', 'installs', 'rating', 'num_ratings'], …]].
+	 *                        'icon', 'installs', 'rating', 'num_ratings', 'updated'
+	 *                        (Y-m-d or ''), 'tested' (plugins, or '')], …]].
 	 */
 	public function search( $type, $query ) {
 		$type  = Cresume_Stats_Store::TYPE_THEME === (int) $type ? Cresume_Stats_Store::TYPE_THEME : Cresume_Stats_Store::TYPE_PLUGIN;
 		$query = (string) $query;
-		$key   = self::SEARCH_PREFIX . md5( $type . '|' . mb_strtolower( $query, 'UTF-8' ) );
+		// `2|`: the shape of 1.6.1 (with `updated` and `tested`), so an answer kept
+		// by 1.6.0 is not read back without them.
+		$key   = self::SEARCH_PREFIX . md5( '2|' . $type . '|' . mb_strtolower( $query, 'UTF-8' ) );
 		$kept  = get_transient( $key );
 
 		if ( is_array( $kept ) && isset( $kept['results'], $kept['list'] ) ) {
@@ -473,6 +476,9 @@ class Cresume_Stats_Fetcher extends Cresume_API_Client {
 				'installs'    => isset( $row['active_installs'] ) ? absint( $row['active_installs'] ) : 0,
 				'rating'      => isset( $row['rating'] ) ? min( 100, absint( $row['rating'] ) ) : 0,
 				'num_ratings' => isset( $row['num_ratings'] ) ? absint( $row['num_ratings'] ) : 0,
+				// 1.6.1: when it was last updated and, for plugins, the WordPress it is tested with.
+				'updated'     => ! empty( $row['last_updated'] ) && is_scalar( $row['last_updated'] ) ? substr( self::clean_datetime( $row['last_updated'] ), 0, 10 ) : '',
+				'tested'      => ! $is_theme && isset( $row['tested'] ) && is_scalar( $row['tested'] ) ? self::clean_text( $row['tested'], 20 ) : '',
 			);
 
 			if ( count( $list ) >= self::SEARCH_RESULTS ) {
@@ -507,7 +513,7 @@ class Cresume_Stats_Fetcher extends Cresume_API_Client {
 				'sections'        => 0,
 				'ratings'         => 0,
 				'downloaded'      => 0,
-				'last_updated'    => 0,
+				'last_updated'    => 1,
 				'homepage'        => 0,
 				'tags'            => 0,
 				'versions'        => 0,
@@ -520,6 +526,8 @@ class Cresume_Stats_Fetcher extends Cresume_API_Client {
 			'rating'            => 1,
 			'num_ratings'       => 1,
 			'icons'             => 1,
+			'last_updated'      => 1,
+			'tested'            => 1,
 			'short_description' => 0,
 			'description'       => 0,
 			'sections'          => 0,
@@ -532,11 +540,9 @@ class Cresume_Stats_Fetcher extends Cresume_API_Client {
 			'reviews'           => 0,
 			'ratings'           => 0,
 			'downloaded'        => 0,
-			'last_updated'      => 0,
 			'added'             => 0,
 			'homepage'          => 0,
 			'donate_link'       => 0,
-			'tested'            => 0,
 			'requires'          => 0,
 			'requires_php'      => 0,
 		);

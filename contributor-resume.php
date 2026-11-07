@@ -3,7 +3,7 @@
  * Plugin Name:       Contributor Résumé, Rank and Competitor Tracker
  * Plugin URI:        https://servicios.ayudawp.com
  * Description:       Analytics, keyword rank tracking and competitor tracking for your WordPress.org plugins and themes, plus a contributor résumé that stays current.
- * Version:           1.6.0
+ * Version:           1.6.1
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Fernando Tellado
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Plugin constants.
-define( 'CRESUME_VERSION', '1.6.0' );
+define( 'CRESUME_VERSION', '1.6.1' );
 
 // Bump to invalidate every cache entry at once (envelope or data shape changes).
 // 2: 1.1.0 — new sections (community/events/favorites), fixed translations

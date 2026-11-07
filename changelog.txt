@@ -3,6 +3,14 @@ Contributor Résumé, Rank and Competitor Tracker — Full changelog
 For each release, see the entries below. The latest version is always at the top.
 The current release notes also live in readme.txt under "== Changelog ==".
 
+= 1.6.1 =
+* Improved: The results of the competitor search say why each one competes with yours, as the suggestions do (in how many of your keywords it ranks, where it is above you, its best place and whether it passed you lately), and when it was last updated and the WordPress version it is tested with.
+* Improved: The competitor search shows a spinner and a line with the number of results while you type, clears with the cross of the field or with Esc, and has no Search button when JavaScript is on.
+* Improved: The suggestions of competitors go up to 48: the first 12 show, and the rest come 12 at a time with Show more.
+* Improved: Adding a competitor, from the search or from the suggestions, and hiding a suggestion or showing it again no longer reload the page. The search, its results and the suggestions opened with Show more stay where they were, and the count, the list and the suggestions update in place.
+* Improved: Hiding a suggestion that is already hidden, after a double click or by two administrators at once, no longer shows an error, and adding a competitor checks again, while saving, that your plugin or theme is still followed.
+* Fix: On sites with a cache in front, such as Cloudflare, the styles and the script of an earlier 1.6.0 could stay in use, so the search did not run as you typed and its results showed beside the field.
+
 = 1.6.0 =
 * New: Competitor tracking. Choose up to 10 competitors for each plugin or theme with a search of the directory by name or slug, with results as you type, or from suggestions taken from your own keywords, each with the reason it is there. They are read every day like your own, with two years of download history from the first day. Market leaders are suggested apart: a leader is followed like the rest but not counted when comparing who ranks better. When a plugin or theme has its 10, the screen says so and explains how to make room.
 * New: Competitors view in Stats. Five figures, a sortable head-to-head table, a keyword-by-keyword table that shows where you rank better, one downloads chart for all of them (on a logarithmic scale or as an index that starts everyone at 100), your share of the top 10 of your keywords and the opportunities it shows.

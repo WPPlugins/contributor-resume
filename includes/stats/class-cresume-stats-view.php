@@ -1736,69 +1736,166 @@ class Cresume_Stats_View {
 			return;
 		}
 
-		$type    = (int) $item->type;
-		$name    = Cresume_Stats_Query::short_name( $item->name );
-		$rows    = Cresume_Stats_Rivals::rows( $item );
-		$choice  = Cresume_Stats_Rivals::of( $type, $item->slug );
-		$full    = count( $rows ) >= Cresume_Stats_Rivals::MAX_PER_ITEM;
-		$suggest = Cresume_Stats_Rivals::suggest( (int) $item->id );
-		$back    = Cresume_Stats_Admin::view_url( $state, array( 'view' => 'competitors' ) );
-		$add     = wp_create_nonce( 'cresume_stats_rival_add' );
-		$hide    = wp_create_nonce( 'cresume_stats_rival_hide' );
-		$max     = number_format_i18n( Cresume_Stats_Rivals::MAX_PER_ITEM );
+		$rows = Cresume_Stats_Rivals::rows( $item );
+		$full = count( $rows ) >= Cresume_Stats_Rivals::MAX_PER_ITEM;
+		$back = Cresume_Stats_Admin::view_url( $state, array( 'view' => 'competitors' ) );
+
+		// The parts with an id are the ones stats.js redraws after adding, hiding or
+		// showing again without leaving the page (1.6.1), from rival_parts().
 		?>
 		<section class="cresume-card cresume-stats-rivals">
 			<div class="cresume-stats-rivals-head">
-				<h2>
-					<?php
-					/* translators: %s: plugin or theme name */
-					echo esc_html( sprintf( __( 'Competitors of %s', 'contributor-resume' ), $name ) );
-					?>
-					<span class="cresume-stats-sub">
-						<?php
-						/* translators: 1: competitors chosen, 2: maximum */
-						echo esc_html( sprintf( __( '%1$s of %2$s · read every day, like your own', 'contributor-resume' ), number_format_i18n( count( $rows ) ), $max ) );
-						?>
-					</span>
-					<?php if ( $full ) : ?>
-						<span class="cresume-stats-chip cresume-stats-chip--warn"><?php esc_html_e( 'Full', 'contributor-resume' ); ?></span>
-					<?php endif; ?>
-				</h2>
+				<h2 id="cresume-stats-rival-title" tabindex="-1"><?php self::rival_title( $item, count( $rows ) ); ?></h2>
 				<a class="button" href="<?php echo esc_url( $back ); ?>"><?php esc_html_e( 'Back to Competitors', 'contributor-resume' ); ?></a>
 			</div>
 
-			<?php if ( $rows ) : ?>
-				<?php self::rival_list( $rows, $item, true ); ?>
-			<?php else : ?>
-				<p class="cresume-stats-intro"><?php esc_html_e( 'No competitors yet. Search for them below, or pick from the suggestions.', 'contributor-resume' ); ?></p>
-			<?php endif; ?>
+			<div id="cresume-stats-rival-current"><?php self::rival_current( $rows, $item ); ?></div>
 
-			<?php if ( $full ) : ?>
-				<div class="notice notice-warning inline cresume-stats-rival-full">
-					<p>
-						<strong><?php esc_html_e( 'No room for more competitors.', 'contributor-resume' ); ?></strong>
-						<?php
-						/* translators: %s: maximum number of competitors */
-						echo esc_html( sprintf( __( 'Each plugin or theme can have up to %s competitors. Remove one to add another.', 'contributor-resume' ), $max ) );
-						?>
-					</p>
-				</div>
-			<?php else : ?>
-				<?php self::search_form( $state, $item ); ?>
-			<?php endif; ?>
+			<?php // What an action from the search said (1.6.1), next to where it happened. ?>
+			<div id="cresume-stats-rival-notice" class="cresume-stats-rival-notice" role="status"></div>
+
+			<?php
+			if ( $full ) {
+				self::rival_full();
+			} else {
+				self::search_form( $state, $item );
+			}
+			?>
 		</section>
 
 		<section class="cresume-card cresume-stats-rivals">
-			<h2>
+			<h2 id="cresume-stats-suggest-title" tabindex="-1">
 				<?php esc_html_e( 'Suggested from your keywords', 'contributor-resume' ); ?>
 				<span class="cresume-stats-sub">
 					<?php
 					/* translators: %s: plugin or theme name */
-					echo esc_html( sprintf( __( 'plugins that rank near %s in its own searches and tags', 'contributor-resume' ), $name ) );
+					echo esc_html( sprintf( __( 'plugins that rank near %s in its own searches and tags', 'contributor-resume' ), Cresume_Stats_Query::short_name( $item->name ) ) );
 					?>
 				</span>
 			</h2>
+			<div id="cresume-stats-suggest-notice" class="cresume-stats-rival-notice" role="status"></div>
+			<div id="cresume-stats-rival-suggestions"><?php self::rival_suggestions( $item, $full ); ?></div>
+		</section>
+		<?php
+	}
 
+	/**
+	 * What changes in the management of competitors when one is added, or a
+	 * suggestion is hidden or shown again, without leaving the page (1.6.1):
+	 * drawn with the same functions as the page, for the AJAX replies of
+	 * Cresume_Stats_Admin. Every value is escaped where it is printed, and
+	 * stats.js only inserts this HTML.
+	 *
+	 * @param object $item Own item row.
+	 * @param string $text Text in the search field (Cresume_Stats_Admin::search_text()), or ''.
+	 * @return array title, current, suggestions and full (HTML), is_full, and
+	 *               results (HTML, or null when there is no search to redraw) with its status.
+	 */
+	public static function rival_parts( $item, $text ) {
+		$rows    = Cresume_Stats_Rivals::rows( $item );
+		$is_full = count( $rows ) >= Cresume_Stats_Rivals::MAX_PER_ITEM;
+		$parts   = array(
+			'is_full' => $is_full,
+			'full'    => '',
+			'results' => null,
+			'status'  => '',
+		);
+
+		ob_start();
+		self::rival_title( $item, count( $rows ) );
+		$parts['title'] = (string) ob_get_clean();
+
+		ob_start();
+		self::rival_current( $rows, $item );
+		$parts['current'] = (string) ob_get_clean();
+
+		ob_start();
+		self::rival_suggestions( $item, $is_full );
+		$parts['suggestions'] = (string) ob_get_clean();
+
+		if ( $is_full ) {
+			ob_start();
+			self::rival_full();
+			$parts['full'] = (string) ob_get_clean();
+		} elseif ( mb_strlen( (string) $text, 'UTF-8' ) >= Cresume_Stats_Fetcher::SEARCH_MIN ) {
+			// The search is the one kept for 15 minutes: redrawing it asks WordPress.org nothing.
+			ob_start();
+			$parts['status']  = self::search_results( $item, $text );
+			$parts['results'] = (string) ob_get_clean();
+		}
+
+		return $parts;
+	}
+
+	/**
+	 * Inside the heading of the management: whose competitors, how many of the
+	 * maximum and, with no room left, the «Full» mark.
+	 *
+	 * @param object $item  Own item row.
+	 * @param int    $count Competitors chosen.
+	 */
+	private static function rival_title( $item, $count ) {
+		/* translators: %s: plugin or theme name */
+		echo esc_html( sprintf( __( 'Competitors of %s', 'contributor-resume' ), Cresume_Stats_Query::short_name( $item->name ) ) );
+		?>
+		<span class="cresume-stats-sub">
+			<?php
+			/* translators: 1: competitors chosen, 2: maximum */
+			echo esc_html( sprintf( __( '%1$s of %2$s · read every day, like your own', 'contributor-resume' ), number_format_i18n( (int) $count ), number_format_i18n( Cresume_Stats_Rivals::MAX_PER_ITEM ) ) );
+			?>
+		</span>
+		<?php if ( (int) $count >= Cresume_Stats_Rivals::MAX_PER_ITEM ) : ?>
+			<span class="cresume-stats-chip cresume-stats-chip--warn"><?php esc_html_e( 'Full', 'contributor-resume' ); ?></span>
+			<?php
+		endif;
+	}
+
+	/**
+	 * The chosen competitors, or what to do while there are none.
+	 *
+	 * @param array[] $rows Cresume_Stats_Rivals::rows().
+	 * @param object  $item Own item row.
+	 */
+	private static function rival_current( array $rows, $item ) {
+		if ( $rows ) {
+			self::rival_list( $rows, $item, true );
+			return;
+		}
+		?>
+		<p class="cresume-stats-intro"><?php esc_html_e( 'No competitors yet. Search for them below, or pick from the suggestions.', 'contributor-resume' ); ?></p>
+		<?php
+	}
+
+	/**
+	 * In place of the search, with the list full.
+	 */
+	private static function rival_full() {
+		?>
+		<div class="notice notice-warning inline cresume-stats-rival-full">
+			<p>
+				<strong><?php esc_html_e( 'No room for more competitors.', 'contributor-resume' ); ?></strong>
+				<?php
+				/* translators: %s: maximum number of competitors */
+				echo esc_html( sprintf( __( 'Each plugin or theme can have up to %s competitors. Remove one to add another.', 'contributor-resume' ), number_format_i18n( Cresume_Stats_Rivals::MAX_PER_ITEM ) ) );
+				?>
+			</p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Inside the card of the suggestions, under its heading: the ones taken
+	 * from its keywords, the leaders and the hidden ones.
+	 *
+	 * @param object $item Own item row.
+	 * @param bool   $full Whether the item has no room for more.
+	 */
+	private static function rival_suggestions( $item, $full ) {
+		$choice  = Cresume_Stats_Rivals::of( (int) $item->type, $item->slug );
+		$suggest = Cresume_Stats_Rivals::suggest( (int) $item->id, Cresume_Stats_Rivals::SUGGESTIONS_MAX );
+		$add     = wp_create_nonce( 'cresume_stats_rival_add' );
+		$hide    = wp_create_nonce( 'cresume_stats_rival_hide' );
+		?>
 			<?php if ( $full && ( $suggest['list'] || $suggest['leaders'] ) ) : ?>
 				<p class="description cresume-stats-rival-full-note"><?php esc_html_e( 'The list of competitors is full: remove one to add a suggestion.', 'contributor-resume' ); ?></p>
 			<?php endif; ?>
@@ -1809,17 +1906,30 @@ class Cresume_Stats_View {
 				<p class="cresume-stats-intro"><?php esc_html_e( 'No suggestions left: every plugin that ranks near it is already a competitor or hidden.', 'contributor-resume' ); ?></p>
 			<?php else : ?>
 				<?php if ( $suggest['list'] ) : ?>
-					<ul class="cresume-stats-suggest-grid" role="list">
-						<?php foreach ( $suggest['list'] as $cand ) : ?>
-							<?php self::suggestion( $cand, $item, $suggest['of'], false, $full, $add, $hide ); ?>
+					<?php // The first SUGGESTIONS show; the rest, up to SUGGESTIONS_MAX, a batch at a time with «Show more» (1.6.1). ?>
+					<ul class="cresume-stats-suggest-grid" role="list" id="cresume-stats-suggest-list">
+						<?php foreach ( $suggest['list'] as $i => $cand ) : ?>
+							<?php self::suggestion( $cand, $item, $suggest['of'], false, $full, $add, $hide, $i >= Cresume_Stats_Rivals::SUGGESTIONS ); ?>
 						<?php endforeach; ?>
 					</ul>
+					<?php $rest = count( $suggest['list'] ) - Cresume_Stats_Rivals::SUGGESTIONS; ?>
+					<?php if ( $rest > 0 ) : ?>
+						<p class="cresume-stats-suggest-more hide-if-no-js">
+							<button type="button" class="button" id="cresume-stats-suggest-more" aria-controls="cresume-stats-suggest-list" data-step="<?php echo esc_attr( (string) Cresume_Stats_Rivals::SUGGESTIONS ); ?>">
+								<?php
+								$next = min( $rest, Cresume_Stats_Rivals::SUGGESTIONS );
+								/* translators: %s: number of further suggestions */
+								echo esc_html( sprintf( _n( 'Show %s more', 'Show %s more', $next, 'contributor-resume' ), number_format_i18n( $next ) ) );
+								?>
+							</button>
+						</p>
+					<?php endif; ?>
 				<?php endif; ?>
 
 				<?php if ( $suggest['leaders'] ) : ?>
 					<h3><?php esc_html_e( 'Leaders', 'contributor-resume' ); ?></h3>
 					<p class="description"><?php esc_html_e( 'Number one in half of its keywords or more, and much bigger. Worth watching. As a leader, it is not counted when comparing who ranks better.', 'contributor-resume' ); ?></p>
-					<ul class="cresume-stats-suggest-grid" role="list">
+					<ul class="cresume-stats-suggest-grid" role="list" id="cresume-stats-suggest-leaders">
 						<?php foreach ( $suggest['leaders'] as $cand ) : ?>
 							<?php self::suggestion( $cand, $item, $suggest['of'], true, $full, $add, $hide ); ?>
 						<?php endforeach; ?>
@@ -1828,14 +1938,14 @@ class Cresume_Stats_View {
 			<?php endif; ?>
 
 			<?php if ( $choice['h'] ) : ?>
-				<details class="cresume-stats-hidden">
+				<details class="cresume-stats-hidden" id="cresume-stats-suggest-hidden">
 					<summary>
 						<?php
 						/* translators: %s: number of hidden suggestions */
 						echo esc_html( sprintf( _n( '%s hidden suggestion', '%s hidden suggestions', count( $choice['h'] ), 'contributor-resume' ), number_format_i18n( count( $choice['h'] ) ) ) );
 						?>
 					</summary>
-					<ul role="list">
+					<ul role="list" id="cresume-stats-suggest-hidden-list">
 						<?php foreach ( $choice['h'] as $slug ) : ?>
 							<li>
 								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
@@ -1845,14 +1955,16 @@ class Cresume_Stats_View {
 									<input type="hidden" name="show" value="1" />
 									<input type="hidden" name="_wpnonce" value="<?php echo esc_attr( $hide ); ?>" />
 									<code><?php echo esc_html( $slug ); ?></code>
-									<button type="submit" class="button-link"><?php esc_html_e( 'Show again', 'contributor-resume' ); ?></button>
+									<button type="submit" class="button-link">
+										<?php esc_html_e( 'Show again', 'contributor-resume' ); ?>
+										<span class="screen-reader-text"><?php echo esc_html( $slug ); ?></span>
+									</button>
 								</form>
 							</li>
 						<?php endforeach; ?>
 					</ul>
 				</details>
 			<?php endif; ?>
-		</section>
 		<?php
 	}
 
@@ -1877,13 +1989,16 @@ class Cresume_Stats_View {
 				<?php endforeach; ?>
 				<label for="cresume-stats-rival-input"><?php echo $is_theme ? esc_html__( 'Search for a theme', 'contributor-resume' ) : esc_html__( 'Search for a plugin', 'contributor-resume' ); ?></label>
 				<input type="search" id="cresume-stats-rival-input" name="rq" value="<?php echo esc_attr( $state['rq'] ); ?>" class="regular-text" maxlength="<?php echo esc_attr( (string) Cresume_Stats_Fetcher::SEARCH_MAX ); ?>" autocomplete="off" spellcheck="false" aria-describedby="cresume-stats-rival-help" aria-controls="cresume-stats-rival-results" />
-				<button type="submit" class="button"><?php esc_html_e( 'Search', 'contributor-resume' ); ?></button>
+				<?php // With JavaScript the search runs as you type (1.6.1): the button is only for Enter without it. ?>
+				<button type="submit" class="button hide-if-js"><?php esc_html_e( 'Search', 'contributor-resume' ); ?></button>
+				<span class="spinner" id="cresume-stats-rival-spinner" aria-hidden="true"></span>
 				<p class="description" id="cresume-stats-rival-help"><?php esc_html_e( 'By name or slug, as in the WordPress.org directory. Results appear as you type. A leader is marked afterwards, in the list.', 'contributor-resume' ); ?></p>
 			</form>
 			<div id="cresume-stats-rival-results" class="cresume-stats-search-results">
 				<?php $status = '' !== $state['rq'] ? self::search_results( $item, $state['rq'] ) : ''; ?>
 			</div>
-			<p id="cresume-stats-rival-status" class="screen-reader-text" role="status"><?php echo esc_html( $status ); ?></p>
+			<?php // After the results in the page, shown above them (CSS `order`): its text is known once they are drawn. ?>
+			<p id="cresume-stats-rival-status" class="cresume-stats-search-status" role="status"><?php echo esc_html( $status ); ?></p>
 		</div>
 		<?php
 	}
@@ -1932,11 +2047,12 @@ class Cresume_Stats_View {
 		$full   = count( $choice['r'] ) >= Cresume_Stats_Rivals::MAX_PER_ITEM;
 		$known  = Cresume_Stats_Store::known_items_by_slug( $type );
 		$add    = wp_create_nonce( 'cresume_stats_rival_add' );
+		$why    = Cresume_Stats_Rivals::reasons( (int) $item->id, wp_list_pluck( $answer['list'], 'slug' ) );
 		?>
 		<ul class="cresume-stats-suggest-grid" role="list">
 			<?php
 			foreach ( $answer['list'] as $row ) {
-				self::search_result( $row, $item, $choice['r'], $known, $full, $add );
+				self::search_result( $row, $item, $choice['r'], $known, $why, $full, $add );
 			}
 			?>
 		</ul>
@@ -1946,17 +2062,19 @@ class Cresume_Stats_View {
 	}
 
 	/**
-	 * One result of the search: who it is and, when it can be one, a button
-	 * that adds it as a competitor.
+	 * One result of the search: who it is, why it competes with the item (the
+	 * reasons of a suggestion, from its keywords, 1.6.1), when it was updated
+	 * and, when it can be one, a button that adds it as a competitor.
 	 *
 	 * @param array    $row    Row of Cresume_Stats_Fetcher::search().
 	 * @param object   $item   Own item row.
 	 * @param string[] $chosen Slugs of its competitors.
 	 * @param array    $known  Cresume_Stats_Store::known_items_by_slug().
+	 * @param array    $why    Cresume_Stats_Rivals::reasons() for the results.
 	 * @param bool     $full   Whether the item has no room for more.
 	 * @param string   $add    Nonce of the add handler.
 	 */
-	private static function search_result( array $row, $item, array $chosen, array $known, $full, $add ) {
+	private static function search_result( array $row, $item, array $chosen, array $known, array $why, $full, $add ) {
 		$is_theme = Cresume_Stats_Store::TYPE_THEME === (int) $item->type;
 		$slug     = (string) $row['slug'];
 		$name     = '' !== $row['name'] ? Cresume_Stats_Query::short_name( $row['name'] ) : $slug;
@@ -1965,7 +2083,37 @@ class Cresume_Stats_View {
 		$own      = ! $self && isset( $known[ $slug ] ) && 1 === $known[ $slug ][1];
 
 		/* translators: 1: slug, 2: active installs */
-		$meta = sprintf( __( '%1$s · %2$s+ installs', 'contributor-resume' ), $slug, number_format_i18n( (int) $row['installs'] ) );
+		$meta  = sprintf( __( '%1$s · %2$s+ installs', 'contributor-resume' ), $slug, number_format_i18n( (int) $row['installs'] ) );
+		$when  = array();
+		$chips = array();
+
+		// Without a date (a search kept by 1.6.0, or none in the answer) nothing is
+		// said: strtotime() of the time alone would give today (caught by J26 R3).
+		$updated = ! empty( $row['updated'] ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $row['updated'] ) ? strtotime( $row['updated'] . ' 00:00:00 UTC' ) : false;
+
+		if ( $updated ) {
+			/* translators: %s: time since, such as «3 days» */
+			$when[] = sprintf( __( 'Updated %s ago', 'contributor-resume' ), human_time_diff( $updated ) );
+		}
+
+		if ( ! empty( $row['tested'] ) ) {
+			/* translators: %s: WordPress version */
+			$when[] = sprintf( __( 'Tested up to %s', 'contributor-resume' ), $row['tested'] );
+		}
+
+		if ( $self ) {
+			$chips[] = array( '', $is_theme ? __( 'This theme', 'contributor-resume' ) : __( 'This plugin', 'contributor-resume' ) );
+		} elseif ( $taken ) {
+			$chips[] = array( 'info', __( 'Already a competitor', 'contributor-resume' ) );
+		} elseif ( $own ) {
+			$chips[] = array( '', __( 'Yours', 'contributor-resume' ) );
+		}
+
+		if ( ! $self && isset( $why['by'][ $slug ] ) ) {
+			$chips = array_merge( $chips, self::reason_chips( $why['by'][ $slug ], $why['of'], ! empty( $why['by'][ $slug ]['leader'] ) ) );
+		} elseif ( ! $self && $why['of'] ) {
+			$chips[] = array( '', __( 'Not in your keywords', 'contributor-resume' ) );
+		}
 		?>
 		<li class="cresume-stats-suggest-card">
 			<?php self::rival_icon( (string) $row['icon'], $name ); ?>
@@ -1977,17 +2125,10 @@ class Cresume_Stats_View {
 						· <?php echo esc_html( number_format_i18n( (int) $row['rating'] / 20, 1 ) ); ?> ★ (<?php echo esc_html( number_format_i18n( (int) $row['num_ratings'] ) ); ?>)
 					<?php endif; ?>
 				</span>
-				<?php if ( $self || $taken || $own ) : ?>
-					<span class="cresume-stats-reasons">
-						<?php if ( $self ) : ?>
-							<span class="cresume-stats-chip"><?php echo $is_theme ? esc_html__( 'This theme', 'contributor-resume' ) : esc_html__( 'This plugin', 'contributor-resume' ); ?></span>
-						<?php elseif ( $taken ) : ?>
-							<span class="cresume-stats-chip cresume-stats-chip--info"><?php esc_html_e( 'Already a competitor', 'contributor-resume' ); ?></span>
-						<?php else : ?>
-							<span class="cresume-stats-chip"><?php esc_html_e( 'Yours', 'contributor-resume' ); ?></span>
-						<?php endif; ?>
-					</span>
+				<?php if ( $when ) : ?>
+					<span class="cresume-stats-sub"><?php echo esc_html( implode( ' · ', $when ) ); ?></span>
 				<?php endif; ?>
+				<?php self::chips( $chips ); ?>
 			</div>
 			<?php if ( ! $self && ! $taken ) : ?>
 				<div class="cresume-stats-suggest-actions">
@@ -2132,46 +2273,22 @@ class Cresume_Stats_View {
 	 * @param bool   $full   Whether the item has no room for more.
 	 * @param string $add    Nonce of the add handler.
 	 * @param string $hide   Nonce of the hide handler.
+	 * @param bool   $extra  Whether it waits behind «Show more» (1.6.1).
 	 */
-	private static function suggestion( array $cand, $item, $of, $leader, $full, $add, $hide ) {
+	private static function suggestion( array $cand, $item, $of, $leader, $full, $add, $hide, $extra = false ) {
 		$is_theme = Cresume_Stats_Store::TYPE_THEME === (int) $item->type;
 		$name     = '' !== $cand['name'] ? Cresume_Stats_Query::short_name( $cand['name'] ) : $cand['slug'];
-		$chips    = array();
-
-		if ( $leader ) {
-			/* translators: 1: keywords where it is number one, 2: keywords with data */
-			$chips[] = array( 'warn', sprintf( __( 'Number 1 in %1$s of your %2$s keywords', 'contributor-resume' ), number_format_i18n( (int) $cand['first'] ), number_format_i18n( (int) $of ) ) );
-		} else {
-			/* translators: 1: keywords where it ranks, 2: keywords with data */
-			$chips[] = array( 'info', sprintf( __( 'In %1$s of your %2$s keywords', 'contributor-resume' ), number_format_i18n( (int) $cand['keywords'] ), number_format_i18n( (int) $of ) ) );
-		}
-
-		if ( $cand['above'] ) {
-			/* translators: %s: keywords where it ranks above */
-			$chips[] = array( '', sprintf( __( 'Above you in %s', 'contributor-resume' ), number_format_i18n( (int) $cand['above'] ) ) );
-		}
-
-		/* translators: 1: position, 2: keyword */
-		$chips[] = array( '', sprintf( __( '#%1$s for “%2$s”', 'contributor-resume' ), number_format_i18n( (int) $cand['best'] ), $cand['best_label'] ) );
-
-		if ( '' !== $cand['passed_on'] ) {
-			/* translators: %s: date */
-			$chips[] = array( 'warn', sprintf( __( 'Passed you on %s', 'contributor-resume' ), wp_date( get_option( 'date_format' ), strtotime( $cand['passed_on'] . ' 00:00:00 UTC' ) ) ) );
-		}
+		$chips    = self::reason_chips( $cand, $of, $leader );
 
 		/* translators: 1: slug, 2: active installs */
 		$meta = sprintf( __( '%1$s · %2$s+ installs', 'contributor-resume' ), $cand['slug'], number_format_i18n( (int) $cand['installs'] ) );
 		?>
-		<li class="cresume-stats-suggest-card">
+		<li class="cresume-stats-suggest-card<?php echo $extra ? ' cresume-stats-suggest-extra' : ''; ?>"<?php echo $extra ? ' hidden' : ''; ?>>
 			<?php self::rival_icon( '', $name ); ?>
 			<div class="cresume-stats-suggest-body">
 				<a href="<?php echo esc_url( 'https://wordpress.org/' . ( $is_theme ? 'themes' : 'plugins' ) . '/' . rawurlencode( $cand['slug'] ) . '/' ); ?>" target="_blank" rel="noopener noreferrer"><strong><?php echo esc_html( $name ); ?></strong><span class="screen-reader-text"> <?php esc_html_e( '(opens in a new tab)', 'contributor-resume' ); ?></span></a>
 				<span class="cresume-stats-sub"><?php echo esc_html( $meta ); ?></span>
-				<span class="cresume-stats-reasons">
-					<?php foreach ( $chips as $chip ) : ?>
-						<span class="cresume-stats-chip<?php echo '' !== $chip[0] ? ' cresume-stats-chip--' . esc_attr( $chip[0] ) : ''; ?>"><?php echo esc_html( $chip[1] ); ?></span>
-					<?php endforeach; ?>
-				</span>
+				<?php self::chips( $chips ); ?>
 			</div>
 			<div class="cresume-stats-suggest-actions">
 				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
@@ -2197,6 +2314,62 @@ class Cresume_Stats_View {
 				</form>
 			</div>
 		</li>
+		<?php
+	}
+
+	/**
+	 * Why a plugin or theme competes with an own item, as chips: in how many of
+	 * its keywords it ranks (or is number one, for a leader), in how many it is
+	 * above, its best place and, if it passed the item lately, when. The same
+	 * for a suggestion and, since 1.6.1, for a result of the search.
+	 *
+	 * @param array $cand   Row of Cresume_Stats_Rivals::suggest().
+	 * @param int   $of     Keywords with data.
+	 * @param bool  $leader Whether it is a leader.
+	 * @return array[] [modifier, text] pairs.
+	 */
+	private static function reason_chips( array $cand, $of, $leader ) {
+		$chips = array();
+
+		if ( $leader ) {
+			/* translators: 1: keywords where it is number one, 2: keywords with data */
+			$chips[] = array( 'warn', sprintf( __( 'Number 1 in %1$s of your %2$s keywords', 'contributor-resume' ), number_format_i18n( (int) $cand['first'] ), number_format_i18n( (int) $of ) ) );
+		} else {
+			/* translators: 1: keywords where it ranks, 2: keywords with data */
+			$chips[] = array( 'info', sprintf( __( 'In %1$s of your %2$s keywords', 'contributor-resume' ), number_format_i18n( (int) $cand['keywords'] ), number_format_i18n( (int) $of ) ) );
+		}
+
+		if ( $cand['above'] ) {
+			/* translators: %s: keywords where it ranks above */
+			$chips[] = array( '', sprintf( __( 'Above you in %s', 'contributor-resume' ), number_format_i18n( (int) $cand['above'] ) ) );
+		}
+
+		/* translators: 1: position, 2: keyword */
+		$chips[] = array( '', sprintf( __( '#%1$s for “%2$s”', 'contributor-resume' ), number_format_i18n( (int) $cand['best'] ), $cand['best_label'] ) );
+
+		if ( '' !== $cand['passed_on'] ) {
+			/* translators: %s: date */
+			$chips[] = array( 'warn', sprintf( __( 'Passed you on %s', 'contributor-resume' ), wp_date( get_option( 'date_format' ), strtotime( $cand['passed_on'] . ' 00:00:00 UTC' ) ) ) );
+		}
+
+		return $chips;
+	}
+
+	/**
+	 * Print chips built by reason_chips() or by hand.
+	 *
+	 * @param array[] $chips [modifier, text] pairs; the modifier is one of '', 'info' or 'warn'.
+	 */
+	private static function chips( array $chips ) {
+		if ( ! $chips ) {
+			return;
+		}
+		?>
+		<span class="cresume-stats-reasons">
+			<?php foreach ( $chips as $chip ) : ?>
+				<span class="cresume-stats-chip<?php echo in_array( $chip[0], array( 'info', 'warn' ), true ) ? ' cresume-stats-chip--' . esc_attr( $chip[0] ) : ''; ?>"><?php echo esc_html( $chip[1] ); ?></span>
+			<?php endforeach; ?>
+		</span>
 		<?php
 	}
 

@@ -66,6 +66,16 @@ class Cresume_Stats_Rivals {
 	const LEADERS     = 3;
 
 	/**
+	 * Suggestions drawn in all (1.6.1): SUGGESTIONS show, and the rest wait
+	 * behind «Show more», a batch of SUGGESTIONS at a time. Measured on Testing
+	 * on 7 Nov 2026: 160 to 750 candidates per plugin; the 12th has half the
+	 * points of the first, the 36th about a third.
+	 *
+	 * @var int
+	 */
+	const SUGGESTIONS_MAX = 48;
+
+	/**
 	 * Weight of a keyword in the suggestions: the searches the user chose say
 	 * more than the tags of the readme (Fernando, 6 Nov 2026).
 	 *
@@ -376,13 +386,19 @@ class Cresume_Stats_Rivals {
 	 * (its keywords «product prefix» and «product suffix»). Hence every
 	 * suggestion shows why it is there, and none is added on its own.
 	 *
-	 * @param int $item_id Own item id.
-	 * @param int $limit   Suggestions that are not leaders.
+	 * With `$only` (1.6.1, the results of the search) it reads the same lists
+	 * for those slugs alone, leaving out only the item itself: a chosen
+	 * competitor, a hidden suggestion or another own plugin still shows where
+	 * it ranks.
+	 *
+	 * @param int           $item_id Own item id.
+	 * @param int           $limit   Suggestions that are not leaders.
+	 * @param string[]|null $only    Slugs to read, or null for the suggestions.
 	 * @return array ['of' => keywords with data, 'list' => rows, 'leaders' => rows].
 	 *               Each row: slug, name, installs, keywords, above, first, best,
 	 *               best_label, passed_on, score.
 	 */
-	public static function suggest( $item_id, $limit = self::SUGGESTIONS ) {
+	public static function suggest( $item_id, $limit = self::SUGGESTIONS, $only = null ) {
 		$empty = array(
 			'of'      => 0,
 			'list'    => array(),
@@ -398,11 +414,16 @@ class Cresume_Stats_Rivals {
 		$type    = (int) $item->type;
 		$own     = (string) $item->slug;
 		$choice  = self::of( $type, $own );
-		$skip    = array_fill_keys( array_merge( array( $own ), $choice['r'], $choice['h'] ), true );
+		$want    = is_array( $only ) ? array_fill_keys( array_map( 'strval', $only ), true ) : null;
+		$skip    = array( $own => true );
 
-		foreach ( Cresume_Stats_Store::known_items_by_slug( $type ) as $slug => $known ) {
-			if ( 1 === $known[1] ) {
-				$skip[ $slug ] = true;
+		if ( null === $want ) {
+			$skip = array_fill_keys( array_merge( array( $own ), $choice['r'], $choice['h'] ), true );
+
+			foreach ( Cresume_Stats_Store::known_items_by_slug( $type ) as $slug => $known ) {
+				if ( 1 === $known[1] ) {
+					$skip[ $slug ] = true;
+				}
 			}
 		}
 
@@ -424,7 +445,7 @@ class Cresume_Stats_Rivals {
 				++$with;
 
 				foreach ( $entries as $slug => $entry ) {
-					if ( isset( $skip[ $slug ] ) ) {
+					if ( isset( $skip[ $slug ] ) || ( null !== $want && ! isset( $want[ (string) $slug ] ) ) ) {
 						continue;
 					}
 
@@ -494,10 +515,45 @@ class Cresume_Stats_Rivals {
 		usort( $list, $order );
 		usort( $leaders, $order );
 
+		// For the results of the search, every slug asked for, uncut.
+		if ( null !== $want ) {
+			return array(
+				'of'      => $with,
+				'list'    => $list,
+				'leaders' => $leaders,
+			);
+		}
+
 		return array(
 			'of'      => $with,
 			'list'    => array_slice( $list, 0, max( 0, (int) $limit ) ),
 			'leaders' => array_slice( $leaders, 0, self::LEADERS ),
+		);
+	}
+
+	/**
+	 * Why each of these plugins or themes competes with an own item (1.6.1):
+	 * the reasons of a suggestion, for the results of the search.
+	 *
+	 * @param int      $item_id Own item id.
+	 * @param string[] $slugs   Slugs of the results.
+	 * @return array ['of' => keywords with data, 'by' => slug => row of suggest()
+	 *               with 'leader' => bool]. A slug missing from 'by' does not
+	 *               rank in any keyword of the item.
+	 */
+	public static function reasons( $item_id, array $slugs ) {
+		$read = self::suggest( $item_id, PHP_INT_MAX, $slugs );
+		$by   = array();
+
+		foreach ( array( 'list' => false, 'leaders' => true ) as $part => $leader ) {
+			foreach ( $read[ $part ] as $row ) {
+				$by[ (string) $row['slug'] ] = $row + array( 'leader' => $leader );
+			}
+		}
+
+		return array(
+			'of' => (int) $read['of'],
+			'by' => $by,
 		);
 	}
 
@@ -675,7 +731,12 @@ class Cresume_Stats_Rivals {
 
 		$key   = self::key( $type, $own->slug );
 		$saved = self::locked(
-			function () use ( $key, $slug, $leader ) {
+			function () use ( $type, $own, $key, $slug, $leader ) {
+				// The own item may have stopped being followed while WordPress.org answered.
+				if ( ! self::tracked( $type, (string) $own->slug ) ) {
+					return self::error( 'cresume_rival_not_tracked' );
+				}
+
 				$all  = self::all();
 				$mine = isset( $all[ $key ] ) ? $all[ $key ] : self::blank();
 
@@ -765,10 +826,17 @@ class Cresume_Stats_Rivals {
 			return self::error( 'cresume_rival_not_tracked' );
 		}
 
-		$key = self::key( $type, $own->slug );
+		$key  = self::key( $type, $own->slug );
+		$mine = self::of( $type, $own->slug );
 
-		if ( is_string( $slug ) && in_array( $slug, self::of( $type, $own->slug )['r'], true ) ) {
+		if ( is_string( $slug ) && in_array( $slug, $mine['r'], true ) ) {
 			return self::error( 'cresume_rival_exists' );
+		}
+
+		// Hidden already (a double click, or two administrators): nothing to do,
+		// and no error either (low finding of the level 2 review of the search).
+		if ( is_string( $slug ) && in_array( $slug, $mine['h'], true ) ) {
+			return true;
 		}
 
 		if ( ! is_string( $slug ) || ! preg_match( self::SLUG_PATTERN, $slug ) || ! in_array( $slug, self::suggested( (int) $own->id ), true ) ) {
@@ -900,8 +968,11 @@ class Cresume_Stats_Rivals {
 			$token = Cresume_Stats_Lock::acquire( self::LOCK_OPTION, self::LOCK_TTL );
 		}
 
-		// What this request read before taking the lock may be behind.
+		// What this request read before taking the lock may be behind. The option
+		// is never autoloaded (save()), but a copy in `alloptions` would be read
+		// first, so that goes too.
 		Cresume_Stats_Lock::forget( self::OPTION );
+		wp_cache_delete( 'alloptions', 'options' );
 
 		try {
 			return $change();

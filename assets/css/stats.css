@@ -757,6 +757,14 @@
 	margin: 0 0 12px;
 }
 
+/* The plugin selector of the Competitors views is a .cresume-stats-filter too:
+   inside the strip it lines up like the other groups, without the bottom
+   margin that lifted it 6px and with the same gap. */
+.cresume-stats-filters .cresume-stats-fgroup {
+	gap: 8px;
+	margin: 0;
+}
+
 /* Alerts */
 
 .cresume-stats-topics.subsubsub {
@@ -1557,9 +1565,39 @@ div.cresume-stats-back {
 /* The search to add a competitor (1.6.0) and the notice when the list is full. */
 
 .cresume-stats-rival-add {
+	display: flex;
+	flex-direction: column;
 	margin-top: 16px;
 	padding-top: 16px;
 	border-top: 1px solid #f0f0f1;
+}
+
+/* The status comes after the results in the page and shows above them. */
+.cresume-stats-rival-add > .cresume-stats-search-status {
+	order: 1;
+	margin: 8px 0 0;
+	color: #50575e;
+}
+
+.cresume-stats-rival-add > .cresume-stats-search-results {
+	order: 2;
+}
+
+.cresume-stats-search-status:empty {
+	display: none;
+}
+
+.cresume-stats-rival-search .spinner {
+	float: none;
+	margin: 0;
+}
+
+.cresume-stats-suggest-card[hidden] {
+	display: none;
+}
+
+.cresume-stats-suggest-more {
+	margin: 12px 0 0;
 }
 
 .cresume-stats-rival-add h3 {
@@ -1666,6 +1704,27 @@ div.cresume-stats-back {
 	display: flex;
 	align-items: center;
 	gap: 10px;
+}
+
+/* Adding, hiding and showing again without leaving the page (1.6.1). */
+
+.cresume-stats-rival-notice:empty {
+	display: none;
+}
+
+.cresume-stats-rival-notice .notice {
+	margin: 12px 0 0;
+}
+
+.cresume-stats-rivals form .spinner {
+	float: none;
+	margin: 0 0 0 6px;
+	vertical-align: middle;
+}
+
+/* One action at a time: the rest wait until the reply has been drawn. */
+.cresume-stats-rivals.is-busy form button {
+	pointer-events: none;
 }
 
 /* Competitors view (1.6.0): head to head, duels, chart and share of the top 10. */

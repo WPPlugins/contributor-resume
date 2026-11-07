@@ -4,7 +4,7 @@ Tags: contributor, resume, analytics, rank tracker, competitor tracking
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.6.0
+Stable tag: 1.6.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -231,6 +231,16 @@ Reads your public GitHub profile and your most-starred public repositories.
 
 == Changelog ==
 
+= 1.6.1 =
+The competitor search tells why each result competes with yours, and adding a competitor or hiding a suggestion no longer reloads the page. Suggestions go up to 48 with Show more. Fixes the search on sites with a cache in front.
+
+* Improved: The results of the competitor search say why each one competes with yours, as the suggestions do (in how many of your keywords it ranks, where it is above you, its best place and whether it passed you lately), and when it was last updated and the WordPress version it is tested with.
+* Improved: The competitor search shows a spinner and a line with the number of results while you type, clears with the cross of the field or with Esc, and has no Search button when JavaScript is on.
+* Improved: The suggestions of competitors go up to 48: the first 12 show, and the rest come 12 at a time with Show more.
+* Improved: Adding a competitor, from the search or from the suggestions, and hiding a suggestion or showing it again no longer reload the page. The search, its results and the suggestions opened with Show more stay where they were, and the count, the list and the suggestions update in place.
+* Improved: Hiding a suggestion that is already hidden, after a double click or by two administrators at once, no longer shows an error, and adding a competitor checks again, while saving, that your plugin or theme is still followed.
+* Fix: On sites with a cache in front, such as Cloudflare, the styles and the script of an earlier 1.6.0 could stay in use, so the search did not run as you typed and its results showed beside the field.
+
 = 1.6.0 =
 Competitor tracking: choose the plugins you compete with and follow them every day, with a head to head view, keyword positions, alerts, emails and a dashboard widget. The plugin is now called Contributor Résumé, Rank and Competitor Tracker.
 
@@ -251,8 +261,8 @@ For older changelog entries, please check the [changelog.txt](https://plugins.sv
 
 == Upgrade Notice ==
 
-= 1.6.0 =
-Competitor tracking: choose the plugins you compete with and follow them every day, with a head to head view, keyword positions, alerts, emails and a dashboard widget. The plugin is now called Contributor Résumé, Rank and Competitor Tracker.
+= 1.6.1 =
+The competitor search tells why each result competes with yours, and adding a competitor or hiding a suggestion no longer reloads the page. Suggestions go up to 48 with Show more. Fixes the search on sites with a cache in front.
 
 == Support ==
 

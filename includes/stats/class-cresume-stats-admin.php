@@ -119,6 +119,8 @@ class Cresume_Stats_Admin {
 		add_action( 'wp_ajax_cresume_stats_collect', array( $this, 'ajax_collect' ) );
 		add_action( 'wp_ajax_cresume_stats_status', array( $this, 'ajax_status' ) );
 		add_action( 'wp_ajax_cresume_stats_rival_search', array( $this, 'ajax_rival_search' ) );
+		add_action( 'wp_ajax_cresume_stats_rival_add', array( $this, 'ajax_rival_add' ) );
+		add_action( 'wp_ajax_cresume_stats_rival_hide', array( $this, 'ajax_rival_hide' ) );
 		add_filter( 'nonce_life', array( $this, 'view_nonce_life' ), 10, 2 );
 	}
 
@@ -737,6 +739,8 @@ class Cresume_Stats_Admin {
 					'failed'    => __( 'Something went wrong. Try again.', 'contributor-resume' ),
 					'done'      => __( 'Collection finished.', 'contributor-resume' ),
 					'searching' => __( 'Searching WordPress.org…', 'contributor-resume' ),
+					/* translators: %s: number of further suggestions */
+					'showMore'  => _n( 'Show %s more', 'Show %s more', 2, 'contributor-resume' ),
 				),
 			)
 		);
@@ -1309,18 +1313,13 @@ class Cresume_Stats_Admin {
 	}
 
 	/**
-	 * Feedback after a form handler, only when it carries our nonce.
+	 * Type and text of every notice of the form handlers, by code. The AJAX
+	 * replies of the competitors (1.6.1) say the same as the page does after a
+	 * form.
+	 *
+	 * @return array[] code => [type, text].
 	 */
-	private function render_notice() {
-		if ( ! isset( $_GET['cresume_nonce'], $_GET['cresume_notice'] ) ) {
-			return;
-		}
-
-		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['cresume_nonce'] ) ), self::NOTICE_NONCE ) ) {
-			return;
-		}
-
-		$code     = sanitize_key( wp_unslash( $_GET['cresume_notice'] ) );
+	private static function notice_messages() {
 		$messages = array(
 			'enabled'          => array( 'success', __( 'Stats are on. The first collection has started: downloads arrive with their history, and the rest starts counting today.', 'contributor-resume' ) ),
 			'disabled'         => array( 'info', __( 'Stats are off. The history collected so far is kept.', 'contributor-resume' ) ),
@@ -1354,6 +1353,24 @@ class Cresume_Stats_Admin {
 		foreach ( self::RIVAL_ERRORS as $error ) {
 			$messages[ 'rival_' . $error ] = array( 'error', Cresume_Stats_Rivals::error( 'cresume_rival_' . $error )->get_error_message() );
 		}
+
+		return $messages;
+	}
+
+	/**
+	 * Feedback after a form handler, only when it carries our nonce.
+	 */
+	private function render_notice() {
+		if ( ! isset( $_GET['cresume_nonce'], $_GET['cresume_notice'] ) ) {
+			return;
+		}
+
+		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['cresume_nonce'] ) ), self::NOTICE_NONCE ) ) {
+			return;
+		}
+
+		$code     = sanitize_key( wp_unslash( $_GET['cresume_notice'] ) );
+		$messages = self::notice_messages();
 
 		if ( ! isset( $messages[ $code ] ) ) {
 			return;
@@ -1855,15 +1872,30 @@ class Cresume_Stats_Admin {
 		// add() checks it against Cresume_Stats_Rivals::SLUG_PATTERN.
 		$slug   = isset( $_POST['competitor'] ) && is_string( $_POST['competitor'] ) ? sanitize_text_field( wp_unslash( $_POST['competitor'] ) ) : '';
 		$leader = isset( $_POST['leader'] ) && '1' === sanitize_key( wp_unslash( $_POST['leader'] ) );
+
+		self::rival_done( $item, self::rival_add( $item, $slug, $leader ) );
+	}
+
+	/**
+	 * Add a competitor and read it right away: what the form (handle_rival_add())
+	 * and the AJAX request (ajax_rival_add(), 1.6.1) do, once each checked its
+	 * nonce, the capability and the own item.
+	 *
+	 * @param object $item   Own item row.
+	 * @param string $slug   Slug sent.
+	 * @param bool   $leader Whether to mark it as a leader.
+	 * @return string Notice code.
+	 */
+	private static function rival_add( $item, $slug, $leader ) {
 		$result = Cresume_Stats_Rivals::add( (int) $item->type, (string) $item->slug, $slug, $leader );
 
 		if ( is_wp_error( $result ) ) {
-			self::rival_done( $item, self::rival_error_code( $result ) );
+			return self::rival_error_code( $result );
 		}
 
 		$now = Cresume_Stats_Collector::rival_now( (int) $item->type, $result['slug'], $result['info'] );
 
-		self::rival_done( $item, is_wp_error( $now ) ? 'rival_later' : ( $leader ? 'rival_leader' : 'rival_added' ) );
+		return is_wp_error( $now ) ? 'rival_later' : ( $leader ? 'rival_leader' : 'rival_added' );
 	}
 
 	/**
@@ -1888,13 +1920,28 @@ class Cresume_Stats_Admin {
 		self::rival_allowed();
 
 		$item   = self::rival_item( isset( $_POST['item'] ) ? absint( $_POST['item'] ) : 0 );
-		$slug   = isset( $_POST['slug'] ) && is_string( $_POST['slug'] ) ? sanitize_key( wp_unslash( $_POST['slug'] ) ) : '';
-		$show   = isset( $_POST['show'] ) && '1' === sanitize_key( wp_unslash( $_POST['show'] ) );
+		$slug = isset( $_POST['slug'] ) && is_string( $_POST['slug'] ) ? sanitize_key( wp_unslash( $_POST['slug'] ) ) : '';
+		$show = isset( $_POST['show'] ) && '1' === sanitize_key( wp_unslash( $_POST['show'] ) );
+
+		self::rival_done( $item, self::rival_hide( $item, $slug, $show ) );
+	}
+
+	/**
+	 * Hide a suggestion, or show it again: what the form (handle_rival_hide())
+	 * and the AJAX request (ajax_rival_hide(), 1.6.1) do, once each checked its
+	 * nonce, the capability and the own item.
+	 *
+	 * @param object $item Own item row.
+	 * @param string $slug Slug sent.
+	 * @param bool   $show Whether to show it again.
+	 * @return string Notice code.
+	 */
+	private static function rival_hide( $item, $slug, $show ) {
 		$result = $show
 			? Cresume_Stats_Rivals::unhide( (int) $item->type, (string) $item->slug, $slug )
 			: Cresume_Stats_Rivals::hide( (int) $item->type, (string) $item->slug, $slug );
 
-		self::rival_done( $item, is_wp_error( $result ) ? self::rival_error_code( $result ) : ( $show ? 'rival_shown' : 'rival_hidden' ) );
+		return is_wp_error( $result ) ? self::rival_error_code( $result ) : ( $show ? 'rival_shown' : 'rival_hidden' );
 	}
 
 	/**
@@ -2094,6 +2141,91 @@ class Cresume_Stats_Admin {
 			array(
 				'html'   => (string) $html,
 				'status' => $status,
+			)
+		);
+	}
+
+	/**
+	 * Add a competitor without leaving the page (1.6.1). stats.js sends the
+	 * same form as without JavaScript (a result of the search or a suggestion)
+	 * to admin-ajax.php: the same nonce and capability as handle_rival_add(),
+	 * the same own item and the same rival_add(). The reply carries the
+	 * notice and the parts of the view to redraw (rival_reply()).
+	 */
+	public function ajax_rival_add() {
+		check_ajax_referer( 'cresume_stats_rival_add', '_wpnonce' );
+		$this->authorize();
+
+		$item   = self::rival_ajax_item( isset( $_POST['item'] ) ? absint( $_POST['item'] ) : 0 );
+		$slug   = isset( $_POST['competitor'] ) && is_string( $_POST['competitor'] ) ? sanitize_text_field( wp_unslash( $_POST['competitor'] ) ) : '';
+		$leader = isset( $_POST['leader'] ) && '1' === sanitize_key( wp_unslash( $_POST['leader'] ) );
+		$text   = isset( $_POST['rq'] ) && is_string( $_POST['rq'] ) ? self::search_text( sanitize_text_field( wp_unslash( $_POST['rq'] ) ) ) : '';
+
+		self::rival_reply( $item, self::rival_add( $item, $slug, $leader ), $text );
+	}
+
+	/**
+	 * Hide a suggestion, or show it again, without leaving the page (1.6.1):
+	 * the same form, nonce and capability as handle_rival_hide().
+	 */
+	public function ajax_rival_hide() {
+		check_ajax_referer( 'cresume_stats_rival_hide', '_wpnonce' );
+		$this->authorize();
+
+		$item = self::rival_ajax_item( isset( $_POST['item'] ) ? absint( $_POST['item'] ) : 0 );
+		$slug = isset( $_POST['slug'] ) && is_string( $_POST['slug'] ) ? sanitize_key( wp_unslash( $_POST['slug'] ) ) : '';
+		$show = isset( $_POST['show'] ) && '1' === sanitize_key( wp_unslash( $_POST['show'] ) );
+		$text = isset( $_POST['rq'] ) && is_string( $_POST['rq'] ) ? self::search_text( sanitize_text_field( wp_unslash( $_POST['rq'] ) ) ) : '';
+
+		self::rival_reply( $item, self::rival_hide( $item, $slug, $show ), $text );
+	}
+
+	/**
+	 * The own item of an AJAX request of the competitors, as rival_item() does
+	 * for the forms: one the stats follow (role 1), with the stats on and their
+	 * tables ready. Anything else is an error in JSON, never a new entry.
+	 *
+	 * @param int $item_id Item id sent.
+	 * @return object Own item row.
+	 */
+	private static function rival_ajax_item( $item_id ) {
+		if ( ! Cresume_Stats::enabled() || ! Cresume_Stats_Schema::is_current() ) {
+			wp_send_json_error( array( 'message' => __( 'Stats are off or their tables are not ready.', 'contributor-resume' ) ), 400 );
+		}
+
+		$item = $item_id ? Cresume_Stats_Store::item( (int) $item_id ) : null;
+
+		if ( ! $item || 1 !== (int) $item->role ) {
+			wp_send_json_error( array( 'message' => Cresume_Stats_Rivals::error( 'cresume_rival_not_tracked' )->get_error_message() ), 400 );
+		}
+
+		return $item;
+	}
+
+	/**
+	 * Reply of an AJAX request of the competitors: the notice the form would
+	 * have shown and, redrawn from what is saved now, the parts of the view
+	 * that change (Cresume_Stats_View::rival_parts()). An error of the
+	 * competitors (full, already one, WordPress.org failing) is still a reply:
+	 * its notice says why, and the parts show how things stand.
+	 *
+	 * @param object $item Own item row.
+	 * @param string $code Notice code.
+	 * @param string $text Text in the search field, to redraw its results.
+	 */
+	private static function rival_reply( $item, $code, $text ) {
+		$messages = self::notice_messages();
+		$notice   = isset( $messages[ $code ] ) ? $messages[ $code ] : $messages['rival_network'];
+
+		wp_send_json_success(
+			array_merge(
+				Cresume_Stats_View::rival_parts( $item, $text ),
+				array(
+					'notice' => array(
+						'type' => $notice[0],
+						'text' => $notice[1],
+					),
+				)
 			)
 		);
 	}

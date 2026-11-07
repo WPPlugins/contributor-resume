@@ -11,10 +11,13 @@
  * Builds no HTML: server data only ever lands in textContent, in the
  * value/max of the <progress> element and in numeric SVG attributes. The
  * keyword chips are drawn by core's tags box (wp-admin/js/tags-box.js), which
- * uses .text() for them. The one exception is the search of competitors
- * (1.6.0): it inserts the results as the server drew and escaped them
- * (Cresume_Stats_View::search_results()), the same HTML the page prints
- * without JavaScript, and adds nothing of its own to it.
+ * uses .text() for them. The exceptions are the competitors: the search
+ * (1.6.0) inserts the results as the server drew and escaped them
+ * (Cresume_Stats_View::search_results()), and adding one, hiding a suggestion
+ * or showing it again (1.6.1) puts back the parts of the view the server
+ * redrew and escaped (Cresume_Stats_View::rival_parts()). Both are the same
+ * HTML the page prints without JavaScript, and nothing of their own is added
+ * to it: the notice of an action is built with textContent.
  */
 ( function () {
 	'use strict';
@@ -512,6 +515,7 @@
 		var input = form ? form.querySelector( 'input[name="rq"]' ) : null;
 		var results = document.getElementById( 'cresume-stats-rival-results' );
 		var status = document.getElementById( 'cresume-stats-rival-status' );
+		var spinner = document.getElementById( 'cresume-stats-rival-spinner' );
 		var min;
 		var timer = null;
 		var controller = null;
@@ -530,6 +534,20 @@
 			}
 		}
 
+		// Visible while a search is on its way (1.6.1): without it nothing
+		// says that typing does anything until the results arrive.
+		function busy( on ) {
+			if ( spinner ) {
+				spinner.classList.toggle( 'is-active', on );
+			}
+
+			if ( on ) {
+				results.setAttribute( 'aria-busy', 'true' );
+			} else {
+				results.removeAttribute( 'aria-busy' );
+			}
+		}
+
 		function run( text ) {
 			var body;
 
@@ -539,6 +557,7 @@
 			}
 
 			if ( text.length < min ) {
+				busy( false );
 				clear();
 				status.textContent = '';
 
@@ -553,7 +572,7 @@
 
 			controller = window.AbortController ? new window.AbortController() : null;
 			status.textContent = i18n.searching || '';
-			results.setAttribute( 'aria-busy', 'true' );
+			busy( true );
 
 			window
 				.fetch( cfg.ajaxUrl, {
@@ -566,7 +585,7 @@
 					return response.json();
 				} )
 				.then( function ( data ) {
-					results.removeAttribute( 'aria-busy' );
+					busy( false );
 
 					if ( ! data || ! data.success || ! data.data ) {
 						status.textContent = data && data.data && data.data.message ? String( data.data.message ) : i18n.failed || '';
@@ -583,12 +602,12 @@
 						return;
 					}
 
-					results.removeAttribute( 'aria-busy' );
+					busy( false );
 					status.textContent = i18n.failed || '';
 				} );
 		}
 
-		input.addEventListener( 'input', function () {
+		function changed() {
 			var text = input.value.trim();
 
 			window.clearTimeout( timer );
@@ -598,9 +617,29 @@
 			}
 
 			last = text;
+
+			// Emptied (by hand, with the ✕ of the field or with Esc): cleared at once.
+			if ( '' === text ) {
+				run( text );
+
+				return;
+			}
+
 			timer = window.setTimeout( function () {
 				run( text );
 			}, 350 );
+		}
+
+		input.addEventListener( 'input', changed );
+		// The ✕ of a search field fires «search», and not «input» everywhere.
+		input.addEventListener( 'search', changed );
+
+		input.addEventListener( 'keydown', function ( event ) {
+			if ( 'Escape' === event.key && '' !== input.value ) {
+				event.preventDefault();
+				input.value = '';
+				changed();
+			}
 		} );
 
 		form.addEventListener( 'submit', function ( event ) {
@@ -608,6 +647,329 @@
 			window.clearTimeout( timer );
 			last = input.value.trim();
 			run( last );
+		} );
+	}
+
+	/**
+	 * «Show more» under the suggestions (1.6.1): the server draws up to
+	 * SUGGESTIONS_MAX, the first ones visible and the rest with `hidden`;
+	 * each click shows the next batch and moves the focus to the first of it.
+	 * Without JavaScript the button is hidden (`hide-if-no-js`) and the first
+	 * batch is what there is, as before. The click is listened to on the
+	 * document, because adding or hiding a suggestion redraws the button
+	 * (initRivalActions()).
+	 */
+	function initSuggestMore() {
+		if ( ! document.getElementById( 'cresume-stats-rival-suggestions' ) ) {
+			return;
+		}
+
+		document.addEventListener( 'click', function ( event ) {
+			var button = event.target && event.target.closest ? event.target.closest( '#cresume-stats-suggest-more' ) : null;
+			var list = document.getElementById( 'cresume-stats-suggest-list' );
+			var waiting;
+			var shown;
+			var first = null;
+			var i;
+
+			if ( ! button || ! list ) {
+				return;
+			}
+
+			waiting = list.querySelectorAll( '.cresume-stats-suggest-extra[hidden]' );
+			shown = Math.min( suggestStep( button ), waiting.length );
+
+			for ( i = 0; i < shown; i++ ) {
+				waiting[ i ].hidden = false;
+
+				if ( ! first ) {
+					first = waiting[ i ].querySelector( 'a' );
+				}
+			}
+
+			syncSuggestMore();
+
+			if ( first ) {
+				first.focus();
+			}
+		} );
+	}
+
+	/**
+	 * How many suggestions each click of «Show more» shows.
+	 *
+	 * @param {Element} button The button.
+	 * @return {number} Batch.
+	 */
+	function suggestStep( button ) {
+		return parseInt( button.getAttribute( 'data-step' ), 10 ) || 12;
+	}
+
+	/**
+	 * «Show more» says how many come next, and goes when none is left.
+	 */
+	function syncSuggestMore() {
+		var button = document.getElementById( 'cresume-stats-suggest-more' );
+		var list = document.getElementById( 'cresume-stats-suggest-list' );
+		var left;
+
+		if ( ! button ) {
+			return;
+		}
+
+		left = list ? list.querySelectorAll( '.cresume-stats-suggest-extra[hidden]' ).length : 0;
+
+		if ( left <= 0 ) {
+			button.parentNode.hidden = true;
+
+			return;
+		}
+
+		button.parentNode.hidden = false;
+		button.textContent = ( i18n.showMore || '%s' ).replace( '%s', String( Math.min( suggestStep( button ), left ) ) );
+	}
+
+	/**
+	 * Add a competitor, hide a suggestion or show it again without leaving
+	 * the page (1.6.1), so the search and the suggestions stay where they
+	 * were. The forms are the ones that work without JavaScript; here they go
+	 * to admin-ajax.php, with the same nonce, and the reply brings the notice
+	 * and the parts of the view redrawn from what is saved now: the heading
+	 * with its count, the list, the suggestions and, if the list filled up,
+	 * the notice that takes the place of the search. What was open stays
+	 * open: the suggestions shown with «Show more», the hidden ones unfolded
+	 * and the results of the search, with «Already a competitor» where it now
+	 * is one. One action at a time. If the reply is not one (an expired nonce
+	 * answers -1), the form is sent as before.
+	 */
+	function initRivalActions() {
+		var suggestions = document.getElementById( 'cresume-stats-rival-suggestions' );
+		var actions = { cresume_stats_rival_add: true, cresume_stats_rival_hide: true };
+		var types = { success: true, info: true, warning: true, error: true };
+		var pending = false;
+
+		if ( ! suggestions || ! cfg.ajaxUrl || ! window.fetch || ! window.FormData ) {
+			return;
+		}
+
+		function searchInput() {
+			return document.getElementById( 'cresume-stats-rival-input' );
+		}
+
+		function busy( on ) {
+			Array.prototype.forEach.call( document.querySelectorAll( '.cresume-stats-rivals' ), function ( card ) {
+				card.classList.toggle( 'is-busy', on );
+
+				if ( on ) {
+					card.setAttribute( 'aria-busy', 'true' );
+				} else {
+					card.removeAttribute( 'aria-busy' );
+				}
+			} );
+		}
+
+		function notice( where, type, text ) {
+			var target = document.getElementById( where.results ? 'cresume-stats-rival-notice' : 'cresume-stats-suggest-notice' );
+			var div;
+			var p;
+
+			Array.prototype.forEach.call( document.querySelectorAll( '.cresume-stats-rival-notice' ), function ( box ) {
+				while ( box.firstChild ) {
+					box.removeChild( box.firstChild );
+				}
+			} );
+
+			if ( ! target || ! text ) {
+				return;
+			}
+
+			div = document.createElement( 'div' );
+			div.className = 'notice inline notice-' + ( types[ type ] ? type : 'info' );
+			p = document.createElement( 'p' );
+			p.textContent = String( text );
+			div.appendChild( p );
+			target.appendChild( div );
+		}
+
+		// Where the action was: in the results, or which list of suggestions and which card.
+		function place( form ) {
+			var card = form.closest( 'li' );
+			var list = card ? card.parentNode : null;
+
+			return {
+				results: !! form.closest( '#cresume-stats-rival-results' ),
+				list: list && list.id ? list.id : '',
+				index: list ? Array.prototype.indexOf.call( list.children, card ) : -1,
+			};
+		}
+
+		// After the redraw the focus goes to what took the place of the button.
+		function refocus( where ) {
+			var list = where.list ? document.getElementById( where.list ) : null;
+			var cards = [];
+			var card;
+			var target = null;
+			var input = searchInput();
+
+			if ( where.results ) {
+				target = input || document.getElementById( 'cresume-stats-rival-title' );
+			} else {
+				if ( list ) {
+					cards = Array.prototype.filter.call( list.children, function ( li ) {
+						return ! li.hidden;
+					} );
+				}
+
+				card = cards.length ? cards[ Math.min( Math.max( where.index, 0 ), cards.length - 1 ) ] : null;
+
+				if ( card ) {
+					target = card.querySelector( 'button:not([disabled])' ) || card.querySelector( 'a' );
+				} else if ( 'cresume-stats-suggest-hidden-list' === where.list && document.querySelector( '#cresume-stats-suggest-hidden summary' ) ) {
+					target = document.querySelector( '#cresume-stats-suggest-hidden summary' );
+				}
+
+				target = target || document.getElementById( 'cresume-stats-suggest-title' );
+			}
+
+			if ( target ) {
+				target.focus();
+			}
+		}
+
+		function apply( parts, where, text ) {
+			var title = document.getElementById( 'cresume-stats-rival-title' );
+			var current = document.getElementById( 'cresume-stats-rival-current' );
+			var add = document.querySelector( '.cresume-stats-rival-add' );
+			var results = document.getElementById( 'cresume-stats-rival-results' );
+			var status = document.getElementById( 'cresume-stats-rival-status' );
+			var input = searchInput();
+			var list = document.getElementById( 'cresume-stats-suggest-list' );
+			var shown = list ? list.querySelectorAll( '.cresume-stats-suggest-card:not([hidden])' ).length : 0;
+			var details = document.getElementById( 'cresume-stats-suggest-hidden' );
+			var open = !! ( details && details.open ) || 'cresume-stats-suggest-hidden-list' === where.list;
+			var waiting;
+			var visible;
+			var i;
+
+			// HTML drawn and escaped by Cresume_Stats_View::rival_parts().
+			if ( title ) {
+				title.innerHTML = String( parts.title || '' );
+			}
+
+			if ( current ) {
+				current.innerHTML = String( parts.current || '' );
+			}
+
+			suggestions.innerHTML = String( parts.suggestions || '' );
+
+			if ( parts.is_full && add ) {
+				add.insertAdjacentHTML( 'afterend', String( parts.full || '' ) );
+				add.parentNode.removeChild( add );
+			} else if ( add && results && status && 'string' === typeof parts.results && input && input.value.trim() === text ) {
+				results.innerHTML = parts.results;
+				status.textContent = String( parts.status || '' );
+			}
+
+			// As many suggestions in sight as before: the next one moves up into the place of the one that went.
+			list = document.getElementById( 'cresume-stats-suggest-list' );
+
+			if ( list ) {
+				visible = list.querySelectorAll( '.cresume-stats-suggest-card:not([hidden])' ).length;
+				waiting = list.querySelectorAll( '.cresume-stats-suggest-extra[hidden]' );
+
+				for ( i = 0; i < waiting.length && visible < shown; i++ ) {
+					waiting[ i ].hidden = false;
+					visible++;
+				}
+			}
+
+			syncSuggestMore();
+
+			details = document.getElementById( 'cresume-stats-suggest-hidden' );
+
+			if ( details && open ) {
+				details.open = true;
+			}
+		}
+
+		function send( form, button ) {
+			var where = place( form );
+			var input = searchInput();
+			var text = input ? input.value.trim() : '';
+			var body = new window.FormData( form );
+			var spinner = document.createElement( 'span' );
+
+			body.append( 'rq', text );
+			pending = true;
+			busy( true );
+			spinner.className = 'spinner is-active';
+
+			if ( button ) {
+				button.disabled = true;
+				button.parentNode.insertBefore( spinner, button.nextSibling );
+			}
+
+			function done() {
+				pending = false;
+				busy( false );
+
+				if ( spinner.parentNode ) {
+					spinner.parentNode.removeChild( spinner );
+				}
+
+				if ( button ) {
+					button.disabled = false;
+				}
+			}
+
+			window
+				.fetch( cfg.ajaxUrl, {
+					method: 'POST',
+					credentials: 'same-origin',
+					body: body,
+				} )
+				.then( function ( response ) {
+					return response.json();
+				} )
+				.then( function ( data ) {
+					if ( ! data || 'object' !== typeof data || ! data.data ) {
+						throw new Error( 'No reply' );
+					}
+
+					done();
+
+					if ( ! data.success ) {
+						notice( where, 'error', data.data.message || i18n.failed || '' );
+
+						return;
+					}
+
+					apply( data.data, where, text );
+					notice( where, data.data.notice ? data.data.notice.type : '', data.data.notice ? data.data.notice.text : '' );
+					refocus( where );
+				} )
+				.catch( function () {
+					done();
+					// HTMLFormElement.submit() does not fire «submit»: this is the form as before.
+					window.HTMLFormElement.prototype.submit.call( form );
+				} );
+		}
+
+		document.addEventListener( 'submit', function ( event ) {
+			var form = event.target;
+			var field = form && form.querySelector ? form.querySelector( 'input[name="action"]' ) : null;
+
+			if ( ! field || ! actions[ field.value ] || ! form.closest( '.cresume-stats-rivals' ) ) {
+				return;
+			}
+
+			event.preventDefault();
+
+			if ( pending ) {
+				return;
+			}
+
+			send( form, event.submitter || form.querySelector( 'button[type="submit"]' ) );
 		} );
 	}
 
@@ -619,4 +981,6 @@
 	initSwitcher();
 	initScale();
 	initRivalSearch();
+	initSuggestMore();
+	initRivalActions();
 }() );
