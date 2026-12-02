@@ -861,10 +861,10 @@ class Cresume_Settings {
 					<label class="cresume-inline">
 						<input type="checkbox" name="<?php echo esc_attr( $opt ); ?>[keep_on_uninstall]" value="1"
 							<?php checked( ! empty( $settings['keep_on_uninstall'] ) ); ?> />
-						<?php esc_html_e( 'Keep settings and cached data when the plugin is deleted', 'contributor-resume' ); ?>
+						<?php esc_html_e( 'Keep settings, stats history and competitors when the plugin is deleted', 'contributor-resume' ); ?>
 					</label>
 					<p class="description">
-						<?php esc_html_e( 'Off by default: deleting the plugin removes all its data.', 'contributor-resume' ); ?>
+						<?php esc_html_e( 'Off by default: deleting the plugin removes all its data, including the daily history of installs and positions, which cannot be collected again.', 'contributor-resume' ); ?>
 					</p>
 				</fieldset>
 			</div>

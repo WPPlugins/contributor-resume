@@ -2,9 +2,9 @@
 Contributors: fernandot, ayudawp
 Tags: contributor, resume, analytics, rank tracker, competitor tracking
 Requires at least: 6.2
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.6.1
+Stable tag: 1.6.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -186,7 +186,7 @@ They follow the username of your résumé. The plugins and themes of the previou
 
 = What happens when I uninstall it? =
 
-By default it cleans up after itself: its settings, cached data and stats history are removed when you delete the plugin, on every site of a network. If you'd rather keep them for a future reinstall, enable "Keep settings and cached data when the plugin is deleted" in the Advanced settings first.
+By default it cleans up after itself: its settings, cached data, stats history and competitors are removed when you delete the plugin, on every site of a network. If you'd rather keep them for a future reinstall, enable "Keep settings, stats history and competitors when the plugin is deleted" in the Advanced settings first.
 
 == Screenshots ==
 
@@ -231,6 +231,15 @@ Reads your public GitHub profile and your most-starred public repositories.
 
 == Changelog ==
 
+= 1.6.2 =
+Security update: text written by other people on WordPress.org or GitHub can no longer run shortcodes on your résumé. Please update.
+
+* Improved: The option to keep data when the plugin is deleted now says that it covers the stats history and competitors, and what is lost without it.
+* Fix: Security. A shortcode written in text from WordPress.org or GitHub, such as a forum topic title, could run on the pages showing your résumé. Brackets in that text are now shown as text.
+* Fix: In a template copied to your theme, a shortcode typed directly in the file is now shown as text. Call do_shortcode() in the template instead.
+* Fix: Competitors: after adding or hiding one, a problem while redrawing the page no longer sends the action again, and a search on its way no longer brings back the list from before.
+* Fix: Screen readers can now announce the notices and the search status of the Stats screen.
+
 = 1.6.1 =
 The competitor search tells why each result competes with yours, and adding a competitor or hiding a suggestion no longer reloads the page. Suggestions go up to 48 with Show more. Fixes the search on sites with a cache in front.
 
@@ -261,8 +270,8 @@ For older changelog entries, please check the [changelog.txt](https://plugins.sv
 
 == Upgrade Notice ==
 
-= 1.6.1 =
-The competitor search tells why each result competes with yours, and adding a competitor or hiding a suggestion no longer reloads the page. Suggestions go up to 48 with Show more. Fixes the search on sites with a cache in front.
+= 1.6.2 =
+Security update: text written by other people on WordPress.org or GitHub can no longer run shortcodes on your résumé. Please update.
 
 == Support ==
 

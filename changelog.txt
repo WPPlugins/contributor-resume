@@ -3,6 +3,13 @@ Contributor Résumé, Rank and Competitor Tracker — Full changelog
 For each release, see the entries below. The latest version is always at the top.
 The current release notes also live in readme.txt under "== Changelog ==".
 
+= 1.6.2 =
+* Improved: The option to keep data when the plugin is deleted now says that it covers the stats history and competitors, and what is lost without it.
+* Fix: Security. A shortcode written in text from WordPress.org or GitHub, such as a forum topic title, could run on the pages showing your résumé. Brackets in that text are now shown as text.
+* Fix: In a template copied to your theme, a shortcode typed directly in the file is now shown as text. Call do_shortcode() in the template instead.
+* Fix: Competitors: after adding or hiding one, a problem while redrawing the page no longer sends the action again, and a search on its way no longer brings back the list from before.
+* Fix: Screen readers can now announce the notices and the search status of the Stats screen.
+
 = 1.6.1 =
 * Improved: The results of the competitor search say why each one competes with yours, as the suggestions do (in how many of your keywords it ranks, where it is above you, its best place and whether it passed you lately), and when it was last updated and the WordPress version it is tested with.
 * Improved: The competitor search shows a spinner and a line with the number of results while you type, clears with the cross of the field or with Esc, and has no Search button when JavaScript is on.

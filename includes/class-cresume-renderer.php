@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Cresume_Renderer {
 
 	/**
-	 * Render a template and return the HTML.
+	 * Render a template and return the HTML, with its brackets made inert.
 	 *
 	 * Internal variables are prefixed so template vars (including a 'data'
 	 * key) never collide with them under EXTR_SKIP.
@@ -36,7 +36,44 @@ class Cresume_Renderer {
 		ob_start();
 		self::load( $cresume_template_file, $cresume_template_vars );
 
-		return ob_get_clean();
+		return self::inert_brackets( (string) ob_get_clean() );
+	}
+
+	/**
+	 * Keep the brackets of rendered HTML from being read as shortcodes.
+	 *
+	 * The résumé prints text that other people write on wordpress.org (topic
+	 * titles, plugin and event names). The output of a block in post content
+	 * or in a block widget goes through do_shortcode() (do_blocks() runs at
+	 * priority 9, do_shortcode() at 11), core also looks for shortcodes inside
+	 * attributes, and esc_html(), esc_attr() and esc_url() can all leave "["
+	 * in place. So every "[" goes out as "&#091;": do_shortcode() does not see
+	 * it, unescape_invalid_shortcodes() only turns "&#91;" back, and the
+	 * browser reads it as "[" in text and in attributes.
+	 *
+	 * This is for HTML that is already escaped. Comments, CDATA, <script> and
+	 * <style> are left as they are, because entities are not decoded there and
+	 * a template override may print JSON. The plugin templates print none of
+	 * them.
+	 *
+	 * @param string $html Escaped HTML.
+	 * @return string
+	 */
+	public static function inert_brackets( $html ) {
+		if ( false === strpos( $html, '[' ) ) {
+			return $html;
+		}
+
+		$inert = preg_replace_callback(
+			'#<!--.*?-->|<!\[CDATA\[.*?\]\]>|<script(?=[\s/>]).*?</script\s*>|<style(?=[\s/>]).*?</style\s*>|\[#is',
+			function ( $found ) {
+				return '[' === $found[0] ? '&#091;' : $found[0];
+			},
+			$html
+		);
+
+		// PCRE gives null when it hits a limit: then every bracket goes, skipped blocks included.
+		return null === $inert ? str_replace( '[', '&#091;', $html ) : $inert;
 	}
 
 	/**

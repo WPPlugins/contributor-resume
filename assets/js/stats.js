@@ -25,6 +25,10 @@
 	var cfg = window.cresumeStats || {};
 	var i18n = cfg.i18n || {};
 
+	// Set by initRivalSearch(): stops a search whose answer has not arrived and
+	// returns how to run it again, or null when there was none.
+	var stopSearch = null;
+
 	/**
 	 * Remember the period, type and sorting of this view in a cookie, so the
 	 * screen opens the same way next time; «Reset view» forgets them. The
@@ -520,6 +524,10 @@
 		var timer = null;
 		var controller = null;
 		var last;
+		// A search typed or sent whose answer has not arrived, and the number of
+		// the one that counts: an answer to an earlier one is dropped.
+		var waiting = false;
+		var current = 0;
 
 		if ( ! form || ! input || ! results || ! status || ! cfg.rivalNonce || ! window.fetch ) {
 			return;
@@ -550,13 +558,16 @@
 
 		function run( text ) {
 			var body;
+			var mine = ++current;
 
 			if ( controller ) {
 				controller.abort();
 				controller = null;
 			}
 
-			if ( text.length < min ) {
+			waiting = text.length >= min;
+
+			if ( ! waiting ) {
 				busy( false );
 				clear();
 				status.textContent = '';
@@ -585,6 +596,11 @@
 					return response.json();
 				} )
 				.then( function ( data ) {
+					if ( mine !== current ) {
+						return;
+					}
+
+					waiting = false;
 					busy( false );
 
 					if ( ! data || ! data.success || ! data.data ) {
@@ -598,14 +614,41 @@
 					status.textContent = String( data.data.status || '' );
 				} )
 				.catch( function ( error ) {
-					if ( error && 'AbortError' === error.name ) {
+					if ( mine !== current || ( error && 'AbortError' === error.name ) ) {
 						return;
 					}
 
+					waiting = false;
 					busy( false );
 					status.textContent = i18n.failed || '';
 				} );
 		}
+
+		stopSearch = function () {
+			if ( ! waiting ) {
+				return null;
+			}
+
+			window.clearTimeout( timer );
+			waiting = false;
+			current++;
+
+			if ( controller ) {
+				controller.abort();
+				controller = null;
+			}
+
+			busy( false );
+			status.textContent = '';
+
+			return function () {
+				// A list that filled up has taken the search away.
+				if ( form.isConnected ) {
+					last = input.value.trim();
+					run( last );
+				}
+			};
+		};
 
 		function changed() {
 			var text = input.value.trim();
@@ -625,6 +668,7 @@
 				return;
 			}
 
+			waiting = true;
 			timer = window.setTimeout( function () {
 				run( text );
 			}, 350 );
@@ -898,6 +942,8 @@
 			var text = input ? input.value.trim() : '';
 			var body = new window.FormData( form );
 			var spinner = document.createElement( 'span' );
+			// A search asked before this action would draw what there was before it.
+			var searchAgain = stopSearch ? stopSearch() : null;
 
 			body.append( 'rq', text );
 			pending = true;
@@ -936,23 +982,44 @@
 						throw new Error( 'No reply' );
 					}
 
-					done();
-
-					if ( ! data.success ) {
-						notice( where, 'error', data.data.message || i18n.failed || '' );
-
-						return;
-					}
-
-					apply( data.data, where, text );
-					notice( where, data.data.notice ? data.data.notice.type : '', data.data.notice ? data.data.notice.text : '' );
-					refocus( where );
+					return data;
 				} )
-				.catch( function () {
-					done();
-					// HTMLFormElement.submit() does not fire «submit»: this is the form as before.
-					window.HTMLFormElement.prototype.submit.call( form );
-				} );
+				.then(
+					function ( data ) {
+						done();
+
+						// The server has answered, so the action is not sent again: if
+						// drawing the answer fails, the page is loaded again to show it.
+						try {
+							draw( data );
+						} catch ( error ) {
+							window.location.reload();
+
+							return;
+						}
+
+						if ( searchAgain ) {
+							searchAgain();
+						}
+					},
+					function () {
+						done();
+						// No reply. HTMLFormElement.submit() does not fire «submit»: this is the form as before.
+						window.HTMLFormElement.prototype.submit.call( form );
+					}
+				);
+
+			function draw( data ) {
+				if ( ! data.success ) {
+					notice( where, 'error', data.data.message || i18n.failed || '' );
+
+					return;
+				}
+
+				apply( data.data, where, text );
+				notice( where, data.data.notice ? data.data.notice.type : '', data.data.notice ? data.data.notice.text : '' );
+				refocus( where );
+			}
 		}
 
 		document.addEventListener( 'submit', function ( event ) {
