@@ -1,0 +1,22 @@
+{
+    "$schema": "https://schemas.wp.org/trunk/block.json",
+    "apiVersion": 3,
+    "name": "contributor-resume/year",
+    "version": "1.0.0",
+    "title": "Your year in WordPress",
+    "category": "widgets",
+    "icon": "calendar-alt",
+    "description": "Your year as a WordPress contributor: contributions, badges, credits, talks and new plugins and themes, as a passport, an impact card or like your résumé.",
+    "keywords": [ "contributor", "year", "review", "passport", "wordpress.org" ],
+    "textdomain": "contributor-resume",
+    "attributes": {
+        "year":  { "type": "string", "default": "" },
+        "style": { "type": "string", "default": "" }
+    },
+    "editorStyle": [ "cresume-year", "cresume-resume" ],
+    "supports": {
+        "html": false,
+        "align": [ "wide", "full" ],
+        "spacing": { "margin": true, "padding": true }
+    }
+}

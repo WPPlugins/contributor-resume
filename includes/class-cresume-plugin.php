@@ -40,6 +40,7 @@ class Cresume_Plugin {
 	private function __construct() {
 		Cresume_Refresh::init();
 		Cresume_Stats::init();
+		Cresume_Year::init();
 
 		( new Cresume_Assets() )->init();
 		( new Cresume_Block() )->init();
@@ -161,5 +162,7 @@ class Cresume_Plugin {
 		wp_clear_scheduled_hook( Cresume_Refresh::CRON_HOOK );
 		delete_option( Cresume_Refresh::QUEUE_OPTION );
 		Cresume_Stats_Collector::unschedule_all();
+		wp_clear_scheduled_hook( Cresume_Year::HOOK );
+		delete_option( Cresume_Year::LOCK_OPTION );
 	}
 }

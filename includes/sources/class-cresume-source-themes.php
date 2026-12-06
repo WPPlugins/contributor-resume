@@ -10,8 +10,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Fetches the author's themes from api.wordpress.org (themes/info 1.2).
- * Themes expose screenshot + rating (no active_installs).
+ * Fetches the author's themes from api.wordpress.org (themes/info 1.2):
+ * screenshot, rating, active installs and the date each theme entered the
+ * directory (`creation_time`, for the year in review).
  */
 class Cresume_Source_Themes extends Cresume_API_Client {
 
@@ -40,6 +41,8 @@ class Cresume_Source_Themes extends Cresume_API_Client {
 				'request[per_page]'                => $per_page,
 				'request[fields][screenshot_url]'  => 1,
 				'request[fields][ratings]'         => 1,
+				'request[fields][active_installs]' => 1,
+				'request[fields][creation_time]'   => 1,
 				'request[fields][description]'     => 0,
 			),
 			self::API_URL
@@ -55,6 +58,30 @@ class Cresume_Source_Themes extends Cresume_API_Client {
 			false,
 			array( $this, 'normalize' )
 		);
+	}
+
+	/**
+	 * Refresh job of a stale or missing list: it keeps the page size, or the
+	 * worker would refresh the default 24 and a list of 48 (the year in
+	 * review) would never fill. Same as the plugins source.
+	 *
+	 * @param string $url  URL being fetched.
+	 * @param array  $args Request args.
+	 * @return array
+	 */
+	protected function refresh_args( $url, $args ) {
+		$out   = parent::refresh_args( $url, $args );
+		$query = array();
+
+		wp_parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $query );
+
+		$per_page = isset( $query['request']['per_page'] ) ? absint( $query['request']['per_page'] ) : 24;
+
+		if ( 24 !== $per_page ) {
+			$out['per_page'] = $per_page;
+		}
+
+		return $out;
 	}
 
 	/**
@@ -124,6 +151,9 @@ class Cresume_Source_Themes extends Cresume_API_Client {
 				'rating'     => isset( $theme['rating'] ) ? round( floatval( $theme['rating'] ) / 20, 1 ) : 0,
 				'ratings'    => isset( $theme['num_ratings'] ) ? absint( $theme['num_ratings'] ) : 0,
 				'url'        => $slug ? 'https://wordpress.org/themes/' . $slug . '/' : '',
+				'installs'   => isset( $theme['active_installs'] ) ? absint( $theme['active_installs'] ) : 0,
+				// Year in review: themes that entered the directory in a given year.
+				'added'      => isset( $theme['creation_time'] ) && preg_match( '/^(\d{4}-\d{2}-\d{2})/', (string) $theme['creation_time'], $date ) ? $date[1] : '',
 			);
 		}
 

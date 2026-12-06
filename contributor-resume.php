@@ -3,7 +3,7 @@
  * Plugin Name:       Contributor Résumé, Rank and Competitor Tracker
  * Plugin URI:        https://servicios.ayudawp.com
  * Description:       Analytics, keyword rank tracking and competitor tracking for your WordPress.org plugins and themes, plus a contributor résumé that stays current.
- * Version:           1.6.2
+ * Version:           1.7.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Fernando Tellado
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Plugin constants.
-define( 'CRESUME_VERSION', '1.6.2' );
+define( 'CRESUME_VERSION', '1.7.0' );
 
 // Bump to invalidate every cache entry at once (envelope or data shape changes).
 // 2: 1.1.0 — new sections (community/events/favorites), fixed translations
@@ -75,6 +75,7 @@ require_once CRESUME_DIR . 'includes/sources/class-cresume-source-credits.php';
 require_once CRESUME_DIR . 'includes/sources/class-cresume-source-events.php';
 require_once CRESUME_DIR . 'includes/sources/class-cresume-source-github.php';
 require_once CRESUME_DIR . 'includes/sources/class-cresume-source-forums.php';
+require_once CRESUME_DIR . 'includes/sources/class-cresume-source-polyglots.php';
 
 // Profile section parsers.
 require_once CRESUME_DIR . 'includes/sources/parsers/class-cresume-parser-hero.php';
@@ -111,6 +112,15 @@ require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-mail.php';
 require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-mail-message.php';
 require_once CRESUME_DIR . 'includes/stats/class-cresume-stats-mail-admin.php';
 require_once CRESUME_DIR . 'includes/stats/class-cresume-stats.php';
+
+// Year in review (off by default, per site).
+require_once CRESUME_DIR . 'includes/year/class-cresume-year.php';
+require_once CRESUME_DIR . 'includes/year/class-cresume-year-photo.php';
+require_once CRESUME_DIR . 'includes/year/class-cresume-year-view.php';
+require_once CRESUME_DIR . 'includes/year/class-cresume-year-image.php';
+require_once CRESUME_DIR . 'includes/year/class-cresume-year-publisher.php';
+require_once CRESUME_DIR . 'includes/year/class-cresume-year-block.php';
+require_once CRESUME_DIR . 'includes/year/class-cresume-year-admin.php';
 
 // Product surface.
 require_once CRESUME_DIR . 'includes/class-cresume-settings.php';

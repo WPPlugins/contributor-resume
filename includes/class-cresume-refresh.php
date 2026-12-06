@@ -59,6 +59,21 @@ class Cresume_Refresh {
 	const MAX_ATTEMPTS = 3;
 
 	/**
+	 * Hash of the job running right now ('' when none).
+	 *
+	 * @var string
+	 */
+	private static $running = '';
+
+	/**
+	 * Whether the running job asked to run again (a source that works in
+	 * steps, like the Polyglots backfill).
+	 *
+	 * @var bool
+	 */
+	private static $again = false;
+
+	/**
 	 * Register hooks. Call once from the main plugin class.
 	 */
 	public static function init() {
@@ -79,6 +94,12 @@ class Cresume_Refresh {
 
 		$queue = get_option( self::QUEUE_OPTION, array() );
 		$hash  = md5( wp_json_encode( $job ) );
+
+		// The job that is running queues itself again: it stays after this run.
+		if ( '' !== self::$running && self::$running === $hash ) {
+			self::$again = true;
+			return;
+		}
 
 		if ( ! isset( $queue[ $hash ] ) ) {
 			$job['attempts']  = 0;
@@ -132,26 +153,34 @@ class Cresume_Refresh {
 		Cresume_API_Client::set_force_refresh( true );
 
 		foreach ( $batch as $hash => $job ) {
-			$ok = self::run_job( $job );
+			$ok = self::run_one( $hash, $job );
+
+			// Read the queue again: jobs queued while this one ran stay (until
+			// 1.7.0 the queue read before the batch was written back over them).
+			$queue = get_option( self::QUEUE_OPTION, array() );
+
+			unset( $queue[ $hash ] );
 
 			if ( $ok ) {
-				unset( $queue[ $hash ] );
-				continue;
-			}
-
-			$job['attempts'] = isset( $job['attempts'] ) ? $job['attempts'] + 1 : 1;
-
-			if ( $job['attempts'] >= self::MAX_ATTEMPTS ) {
-				// Dropped for good; the source layer has cached the negative.
-				unset( $queue[ $hash ] );
+				if ( self::$again ) {
+					// At the end, so the other jobs are not kept waiting.
+					$job['attempts'] = 0;
+					$queue[ $hash ]  = $job;
+				}
 			} else {
-				$queue[ $hash ] = $job;
+				$job['attempts'] = isset( $job['attempts'] ) ? $job['attempts'] + 1 : 1;
+
+				// After MAX_ATTEMPTS it is dropped for good; the source layer
+				// has cached the negative.
+				if ( $job['attempts'] < self::MAX_ATTEMPTS ) {
+					$queue[ $hash ] = $job;
+				}
 			}
+
+			update_option( self::QUEUE_OPTION, $queue, false );
 		}
 
 		Cresume_API_Client::set_force_refresh( false );
-
-		update_option( self::QUEUE_OPTION, $queue, false );
 
 		if ( ! empty( $queue ) ) {
 			self::ensure_scheduled( self::TICK_INTERVAL );
@@ -181,11 +210,17 @@ class Cresume_Refresh {
 					call_user_func( $progress, $job );
 				}
 
-				self::run_job( $job );
+				self::run_one( $hash, $job );
 				$processed++;
 
 				$current = get_option( self::QUEUE_OPTION, array() );
 				unset( $current[ $hash ] );
+
+				if ( self::$again ) {
+					$job['attempts']  = 0;
+					$current[ $hash ] = $job;
+				}
+
 				update_option( self::QUEUE_OPTION, $current, false );
 			}
 		}
@@ -193,6 +228,24 @@ class Cresume_Refresh {
 		Cresume_API_Client::set_force_refresh( false );
 
 		return $processed;
+	}
+
+	/**
+	 * Run one job, noting whether it queues itself again.
+	 *
+	 * @param string $hash Job hash.
+	 * @param array  $job  Job.
+	 * @return bool Whether the refresh succeeded.
+	 */
+	private static function run_one( $hash, $job ) {
+		self::$running = (string) $hash;
+		self::$again   = false;
+
+		$ok = self::run_job( $job );
+
+		self::$running = '';
+
+		return $ok;
 	}
 
 	/**
@@ -229,7 +282,8 @@ class Cresume_Refresh {
 
 		if ( $wporg ) {
 			foreach ( Cresume_Snapshot::sources() as $id => $source ) {
-				if ( 'github' === $id ) {
+				// GitHub has its own username; Polyglots only feeds the year in review.
+				if ( 'github' === $id || 'polyglots' === $id ) {
 					continue;
 				}
 				self::enqueue( $id, array( 'username' => $wporg ) );

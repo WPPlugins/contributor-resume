@@ -39,6 +39,8 @@ class Cresume_Snapshot {
 				Cresume_Source_Events::ID  => new Cresume_Source_Events(),
 				Cresume_Source_Github::ID  => new Cresume_Source_Github(),
 				Cresume_Source_Forums::ID  => new Cresume_Source_Forums(),
+				// Only the year in review reads it (Cresume_Refresh::warm_up() skips it).
+				Cresume_Source_Polyglots::ID => new Cresume_Source_Polyglots(),
 			);
 		}
 

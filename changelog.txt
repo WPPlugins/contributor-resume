@@ -3,6 +3,15 @@ Contributor Résumé, Rank and Competitor Tracker — Full changelog
 For each release, see the entries below. The latest version is always at the top.
 The current release notes also live in readme.txt under "== Changelog ==".
 
+= 1.7.0 =
+* New: Year in review, in its own tab next to Résumé and Stats. A summary of your year on WordPress.org in three styles: Passport, Impact and Like your résumé. It shows your contributions, your share by team, the strings you translated and reviewed, new badges, core credits, your talks and organizing, your new plugins and themes and the hours you pledged, and you choose which. Downloads, installs and ratings come from your private Stats, so they are unticked by default. With many new plugins or themes, the passport lists the first ones and how many more. The tab stays dimmed until you set your WordPress.org username.
+* New: The "Your year in WordPress" block and the `[contributor_resume_year]` shortcode, with the style and the year to show: the current one until today, or one already kept. By default, the last year, and in December the one that is ending. The settings have a preview of the three styles.
+* New: On 1 January the plugin keeps a photo of the year that ended, because the contributions of your profile are a rolling 12-month window. It waits a few hours for fresh data and runs only once. If your site's scheduled tasks are not running, the tab warns you, because without them there is no photo. Off by default.
+* New: A post for each year, created on 1 January, published or as a draft, with your title and category, an email to let you know and the open passport or the Impact card as its featured image. Or a page that shows the last year, and in December the one that is ending. If the person who set it up can no longer write posts, the tab says so, and saving the settings again creates the missing post. Off by default.
+* New: Images to download: the open passport and the Impact card for social networks, and a vertical story, drawn by your own site with GD.
+* New: Deleting the plugin also removes the settings and the years kept by the year in review, unless you keep the data. The posts, pages and images it created stay.
+* Fix: A background refresh requested while another one was running could be lost, so that part of the résumé kept its older data until the next refresh.
+
 = 1.6.2 =
 * Improved: The option to keep data when the plugin is deleted now says that it covers the stats history and competitors, and what is lost without it.
 * Fix: Security. A shortcode written in text from WordPress.org or GitHub, such as a forum topic title, could run on the pages showing your résumé. Brackets in that text are now shown as text.

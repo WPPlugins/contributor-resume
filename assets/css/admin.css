@@ -603,3 +603,11 @@
 	padding-top: 14px;
 	border-top: 1px solid #dcdcde;
 }
+
+/* Year in review without a WordPress.org username: the tab is dimmed, never
+   removed, and the screen shows its settings greyed out and disabled (a
+   <fieldset disabled>), with the notice that says why kept at full opacity. */
+.cresume-tabs .cresume-tab-off { opacity: .55; }
+.cresume-tabs .cresume-tab-off:hover,
+.cresume-tabs .cresume-tab-off:focus { opacity: .8; }
+.cresume-year-off { border: 0; margin: 0; padding: 0; min-width: 0; opacity: .55; }

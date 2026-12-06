@@ -54,6 +54,8 @@ class Cresume_Source_Plugins extends Cresume_API_Client {
 				'request[fields][rating]'            => 1,
 				'request[fields][short_description]' => 1,
 				'request[fields][last_updated]'      => 1,
+				'request[fields][added]'             => 1,
+				'request[fields][num_ratings]'       => 1,
 			),
 			self::API_URL
 		);
@@ -68,6 +70,30 @@ class Cresume_Source_Plugins extends Cresume_API_Client {
 			false,
 			array( $this, 'normalize' )
 		);
+	}
+
+	/**
+	 * Refresh job of a stale or missing list: it keeps the page size, or the
+	 * worker would refresh the default 24 and a list of 48 (the year in
+	 * review) would never fill. The default size keeps the job it always had.
+	 *
+	 * @param string $url  URL being fetched.
+	 * @param array  $args Request args.
+	 * @return array
+	 */
+	protected function refresh_args( $url, $args ) {
+		$out   = parent::refresh_args( $url, $args );
+		$query = array();
+
+		wp_parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $query );
+
+		$per_page = isset( $query['request']['per_page'] ) ? absint( $query['request']['per_page'] ) : 24;
+
+		if ( 24 !== $per_page ) {
+			$out['per_page'] = $per_page;
+		}
+
+		return $out;
 	}
 
 	/**
@@ -147,6 +173,9 @@ class Cresume_Source_Plugins extends Cresume_API_Client {
 				'rating'   => isset( $plugin['rating'] ) ? round( floatval( $plugin['rating'] ) / 20, 1 ) : 0,
 				'excerpt'  => isset( $plugin['short_description'] ) ? sanitize_text_field( $plugin['short_description'] ) : '',
 				'url'      => $slug ? 'https://wordpress.org/plugins/' . $slug . '/' : '',
+				// Year in review: plugins first published in a given year.
+				'added'    => isset( $plugin['added'] ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) $plugin['added'] ) ? (string) $plugin['added'] : '',
+				'ratings'  => isset( $plugin['num_ratings'] ) ? absint( $plugin['num_ratings'] ) : 0,
 			);
 		}
 

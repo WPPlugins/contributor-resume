@@ -44,13 +44,14 @@ class Cresume_Cache {
 	 * @var array
 	 */
 	private static $default_ttls = array(
-		'profile' => 12 * HOUR_IN_SECONDS,
-		'plugins' => DAY_IN_SECONDS,
-		'themes'  => DAY_IN_SECONDS,
-		'credits' => WEEK_IN_SECONDS,
-		'photos'  => 12 * HOUR_IN_SECONDS,
-		'github'  => DAY_IN_SECONDS,
-		'forums'  => DAY_IN_SECONDS,
+		'profile'   => 12 * HOUR_IN_SECONDS,
+		'plugins'   => DAY_IN_SECONDS,
+		'themes'    => DAY_IN_SECONDS,
+		'credits'   => WEEK_IN_SECONDS,
+		'photos'    => 12 * HOUR_IN_SECONDS,
+		'github'    => DAY_IN_SECONDS,
+		'forums'    => DAY_IN_SECONDS,
+		'polyglots' => 12 * HOUR_IN_SECONDS,
 	);
 
 	/**

@@ -4,7 +4,7 @@ Tags: contributor, resume, analytics, rank tracker, competitor tracking
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.6.2
+Stable tag: 1.7.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -79,6 +79,18 @@ A single "Contributor Résumé" block (plus a `[contributor_resume]` shortcode) 
 * Bio, WordPress origin story and work history
 * GitHub profile and top repositories (no token required)
 
+**Your year in WordPress**
+
+A summary of your year on WordPress.org, to publish on your site and share.
+
+* Three styles: Passport (with your profile photo, stamps for your badges, credits and events, and an emblem), Impact (big figures) and Like your résumé (it follows the look of your résumé)
+* What it shows: your contributions, your share by team, the strings you translated and reviewed, new badges, core credits, your talks and organizing, your new plugins and themes and the hours you pledged. You choose which, and the choice applies to the three styles and to the images
+* Images to download: the open passport and the Impact card for social networks, and a vertical story, drawn by your own site
+* The "Your year in WordPress" block, or the `[contributor_resume_year]` shortcode, shows the year you choose: the current one until today, or one already kept. By default, the last year, and in December the one that is ending
+* Turned on, it keeps a photo of the year that just ended on 1 January, because your profile only shows the last 12 months
+* Optionally, a post for each year created that day, published or as a draft, with a featured image and an email to let you know. Or a page that shows the last year, and in December the one that is ending
+* Everything automatic is off by default. Downloads and installs come from your private Stats, so they are left out unless you tick them
+
 **Fast by design: zero HTTP requests on the front end**
 
 Your visitors never wait. All data is fetched once, cached locally as a snapshot, and refreshed in the background. A public page render performs no external requests at all, and if wordpress.org is ever slow or down, the last good data keeps showing instead of an error.
@@ -105,6 +117,7 @@ A well-structured, always-current contributor page is proof of your work — for
 4. Press "Create my résumé page", or add the "Contributor Résumé" block (or the `[contributor_resume]` shortcode) to any page.
 5. Optionally, open the Stats tab next to the résumé settings and press "Start collecting stats" to track your plugins and themes.
 6. Optionally, open the Emails tab, next to Stats, and choose a daily, weekly or monthly email, with a summary or only the alerts.
+7. Optionally, open the Year in review tab, choose a style and what it shows, and turn it on to keep each year on 1 January.
 
 == Frequently Asked Questions ==
 
@@ -180,13 +193,28 @@ Up to 50 plugins and 50 themes (the ones with the most active installs), and up 
 
 Yes, with a quick look: today's figures and the last 90 days of downloads of any WordPress.org author. It is a snapshot, limited to three different authors a day. It is not kept as history, not exported and not shown in the widget, and it expires after 24 hours. Your own stats keep being collected meanwhile.
 
+= How does the year in review work? =
+
+* Add the "Your year in WordPress" block to any page or post. By default it shows the last year, and in December the one that is ending, until today. In its settings you can choose another year and the style.
+* In the Year in review tab, choose a style, what it shows and, if you want, a post for each year or a page.
+* Turn it on to keep each year. On 1 January it waits a few hours for fresh data, keeps a photo of the year that ended and, if you chose it, creates its post.
+* It needs your site's scheduled tasks (WP-Cron). If they are not running, the tab warns you.
+
+= Why does the year need to be turned on before 1 January? =
+
+Your WordPress.org profile shows the contributions of the last 12 months, not of a calendar year. After 1 January the count keeps moving, so the photo is taken that day. If it is off that day, the year that ended is not kept. During January the block can still show that year, with figures that keep changing.
+
+= Which images can I download? =
+
+The open passport and the Impact card, at 1200 × 630 for social networks, and a vertical story at 1080 × 1920. They are drawn by your own site with the GD extension of PHP, which most hosting includes. The post of each year can use one of the first two as its featured image.
+
 = What happens to the stats if I change my WordPress.org username? =
 
 They follow the username of your résumé. The plugins and themes of the previous username stop being tracked, but their history stays and comes back if you switch back.
 
 = What happens when I uninstall it? =
 
-By default it cleans up after itself: its settings, cached data, stats history and competitors are removed when you delete the plugin, on every site of a network. If you'd rather keep them for a future reinstall, enable "Keep settings, stats history and competitors when the plugin is deleted" in the Advanced settings first.
+By default it cleans up after itself: its settings, cached data, stats history, competitors and the years kept by the year in review are removed when you delete the plugin, on every site of a network. The posts, pages and images it created stay, because they are yours. If you'd rather keep them for a future reinstall, enable "Keep settings, stats history and competitors when the plugin is deleted" in the Advanced settings first.
 
 == Screenshots ==
 
@@ -197,6 +225,7 @@ By default it cleans up after itself: its settings, cached data, stats history a
 5. The dashboard widget, set up by each user: which plugins or themes, which figures and which notes.
 6. The Competitors view: head to head, keyword by keyword, the downloads of all of them and the opportunities.
 7. A weekly email with the summary, the competitors block and the alerts.
+8. Year in review – Passport view.
 
 == External services ==
 
@@ -204,7 +233,7 @@ Contributor Résumé builds your résumé from your own public contribution data
 
 **WordPress.org** (operated by the WordPress Foundation)
 
-Reads your public contributor data to build the résumé: your profile page (name, avatar, badges, impact, team focus, community teams and languages, releases, translations, favorites, hours, bio and recent activity), your profile's public activity timeline (the profiles.wordpress.org admin-ajax endpoint, used to list the events you took part in), the Plugins and Themes directories, the Core credits API, the Photo Directory and your support-forum profile.
+Reads your public contributor data to build the résumé: your profile page (name, avatar, badges, impact, team focus, community teams and languages, releases, translations, favorites, hours, bio and recent activity), your profile's public activity timeline (the profiles.wordpress.org admin-ajax endpoint, used to list the events you took part in and, for the year in review, the strings you translated and reviewed), the Plugins and Themes directories, the Core credits API, the Photo Directory and your support-forum profile.
 
 Only when you turn on the Stats tab, it also reads the public figures of the plugins and themes of that username, and of the competitors you choose: the Plugins and Themes directories (including the searches you add as keywords and the tag pages of your plugins), the download and version stats, the translations API and translate.wordpress.org, and the review feeds of the support forums. A quick look at another author reads the same public data for that author.
 
@@ -231,47 +260,23 @@ Reads your public GitHub profile and your most-starred public repositories.
 
 == Changelog ==
 
-= 1.6.2 =
-Security update: text written by other people on WordPress.org or GitHub can no longer run shortcodes on your résumé. Please update.
+= 1.7.0 =
+Year in review: a summary of your year on WordPress.org as a passport, as big figures or like your résumé, with images to share and, if you want, a post of its own on 1 January. Everything automatic is off by default.
 
-* Improved: The option to keep data when the plugin is deleted now says that it covers the stats history and competitors, and what is lost without it.
-* Fix: Security. A shortcode written in text from WordPress.org or GitHub, such as a forum topic title, could run on the pages showing your résumé. Brackets in that text are now shown as text.
-* Fix: In a template copied to your theme, a shortcode typed directly in the file is now shown as text. Call do_shortcode() in the template instead.
-* Fix: Competitors: after adding or hiding one, a problem while redrawing the page no longer sends the action again, and a search on its way no longer brings back the list from before.
-* Fix: Screen readers can now announce the notices and the search status of the Stats screen.
-
-= 1.6.1 =
-The competitor search tells why each result competes with yours, and adding a competitor or hiding a suggestion no longer reloads the page. Suggestions go up to 48 with Show more. Fixes the search on sites with a cache in front.
-
-* Improved: The results of the competitor search say why each one competes with yours, as the suggestions do (in how many of your keywords it ranks, where it is above you, its best place and whether it passed you lately), and when it was last updated and the WordPress version it is tested with.
-* Improved: The competitor search shows a spinner and a line with the number of results while you type, clears with the cross of the field or with Esc, and has no Search button when JavaScript is on.
-* Improved: The suggestions of competitors go up to 48: the first 12 show, and the rest come 12 at a time with Show more.
-* Improved: Adding a competitor, from the search or from the suggestions, and hiding a suggestion or showing it again no longer reload the page. The search, its results and the suggestions opened with Show more stay where they were, and the count, the list and the suggestions update in place.
-* Improved: Hiding a suggestion that is already hidden, after a double click or by two administrators at once, no longer shows an error, and adding a competitor checks again, while saving, that your plugin or theme is still followed.
-* Fix: On sites with a cache in front, such as Cloudflare, the styles and the script of an earlier 1.6.0 could stay in use, so the search did not run as you typed and its results showed beside the field.
-
-= 1.6.0 =
-Competitor tracking: choose the plugins you compete with and follow them every day, with a head to head view, keyword positions, alerts, emails and a dashboard widget. The plugin is now called Contributor Résumé, Rank and Competitor Tracker.
-
-* New: Competitor tracking. Choose up to 10 competitors for each plugin or theme with a search of the directory by name or slug, with results as you type, or from suggestions taken from your own keywords, each with the reason it is there. They are read every day like your own, with two years of download history from the first day. Market leaders are suggested apart: a leader is followed like the rest but not counted when comparing who ranks better. When a plugin or theme has its 10, the screen says so and explains how to make room.
-* New: Competitors view in Stats. Five figures, a sortable head-to-head table, a keyword-by-keyword table that shows where you rank better, one downloads chart for all of them (on a logarithmic scale or as an index that starts everyone at 100), your share of the top 10 of your keywords and the opportunities it shows.
-* New: Competitor alerts, in the Alerts view and in the emails. A competitor passes you or falls behind, enters or leaves the top 10, ranks for one of your keywords for the first time, releases a version, says it is tested with a newer WordPress than yours, changes its installs range or rating, gets a spike in downloads without a release, goes 6 or 12 months without an update or is closed on WordPress.org.
-* New: The email summary has a block for each plugin or theme with competitors, with four figures, the head to head and the opportunities, and the subject carries the competitor alert that matters most. The new topic is on for whoever already had the emails set up.
-* New: A Competitors box on the page of each plugin or theme, the places of its competitors under each search in Keywords, a column in Overview, two CSV datasets and a Competitors layout in the dashboard widget. The One plugin layout of the widget also says in how many keywords it ranks better than its competitors.
-* New: `wp cresume stats competitors list`, `add` and `remove`.
-* Improved: The plugin is now called Contributor Résumé, Rank and Competitor Tracker, and the new name shows on its screens and in the emails. The résumé block and the link in the account menu of the toolbar keep the short name.
-* Improved: The views of Stats are four cards with a figure each (Overview, Competitors, Keywords and Alerts), and the filters sit in a labelled strip below them.
-* Improved: For a plugin or theme with competitors, the emails and the Alerts view leave out the overtakes of other neighbours by default, because the competitors' own are told apart. Each user can go back to every overtake, in the Emails tab and in the Alerts view.
-* Improved: On the page of each plugin or theme, the downloads chart is a box you can move, fold or hide like the others, next to active installs and at the same height. Translations and version adoption line up as well.
-* Improved: The stats tables are updated automatically to keep the competitors and their positions.
-* Improved: The dashboard widget settings ignore unexpected values without a PHP notice, and the rating bars are drawn empty when WordPress.org gives no breakdown of the ratings.
+* New: Year in review, in its own tab next to Résumé and Stats. A summary of your year on WordPress.org in three styles: Passport, Impact and Like your résumé. It shows your contributions, your share by team, the strings you translated and reviewed, new badges, core credits, your talks and organizing, your new plugins and themes and the hours you pledged, and you choose which. Downloads, installs and ratings come from your private Stats, so they are unticked by default. With many new plugins or themes, the passport lists the first ones and how many more. The tab stays dimmed until you set your WordPress.org username.
+* New: The "Your year in WordPress" block and the `[contributor_resume_year]` shortcode, with the style and the year to show: the current one until today, or one already kept. By default, the last year, and in December the one that is ending. The settings have a preview of the three styles.
+* New: On 1 January the plugin keeps a photo of the year that ended, because the contributions of your profile are a rolling 12-month window. It waits a few hours for fresh data and runs only once. If your site's scheduled tasks are not running, the tab warns you, because without them there is no photo. Off by default.
+* New: A post for each year, created on 1 January, published or as a draft, with your title and category, an email to let you know and the open passport or the Impact card as its featured image. Or a page that shows the last year, and in December the one that is ending. If the person who set it up can no longer write posts, the tab says so, and saving the settings again creates the missing post. Off by default.
+* New: Images to download: the open passport and the Impact card for social networks, and a vertical story, drawn by your own site with GD.
+* New: Deleting the plugin also removes the settings and the years kept by the year in review, unless you keep the data. The posts, pages and images it created stay.
+* Fix: A background refresh requested while another one was running could be lost, so that part of the résumé kept its older data until the next refresh.
 
 For older changelog entries, please check the [changelog.txt](https://plugins.svn.wordpress.org/contributor-resume/trunk/changelog.txt) file
 
 == Upgrade Notice ==
 
-= 1.6.2 =
-Security update: text written by other people on WordPress.org or GitHub can no longer run shortcodes on your résumé. Please update.
+= 1.7.0 =
+Year in review: a summary of your year on WordPress.org as a passport, as big figures or like your résumé, with images to share and, if you want, a post of its own on 1 January. Everything automatic is off by default.
 
 == Support ==
 

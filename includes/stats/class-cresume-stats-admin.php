@@ -242,16 +242,22 @@ class Cresume_Stats_Admin {
 	public static function render_tabs( $current ) {
 		$tabs = array(
 			'resume' => array( Cresume_Settings::page_url(), __( 'Résumé', 'contributor-resume' ) ),
+			'year'   => array( Cresume_Year_Admin::page_url(), __( 'Year in review', 'contributor-resume' ) ),
 			'stats'  => array( self::page_url(), __( 'Stats', 'contributor-resume' ) ),
 		);
 
 		if ( 'mail' === $current || Cresume_Stats::enabled() ) {
 			$tabs['mail'] = array( self::mail_url(), __( 'Emails', 'contributor-resume' ) );
 		}
+
+		// The year in review is drawn from the WordPress.org profile: without a
+		// username its tab is dimmed, never removed (its screen says why).
+		$year_off = '' === Cresume_Year::username();
 		?>
 		<nav class="nav-tab-wrapper wp-clearfix cresume-tabs" aria-label="<?php esc_attr_e( 'Contributor Résumé, Rank and Competitor Tracker sections', 'contributor-resume' ); ?>">
 			<?php foreach ( $tabs as $key => $tab ) : ?>
-				<a href="<?php echo esc_url( $tab[0] ); ?>" class="nav-tab<?php echo $key === $current ? ' nav-tab-active' : ''; ?>"<?php echo $key === $current ? ' aria-current="page"' : ''; ?>>
+				<?php $off = 'year' === $key && $year_off; ?>
+				<a href="<?php echo esc_url( $tab[0] ); ?>" class="nav-tab<?php echo $key === $current ? ' nav-tab-active' : ''; ?><?php echo $off ? ' cresume-tab-off' : ''; ?>"<?php echo $key === $current ? ' aria-current="page"' : ''; ?><?php echo $off ? ' title="' . esc_attr__( 'Set your WordPress.org username in the Résumé tab first.', 'contributor-resume' ) . '"' : ''; ?>>
 					<?php echo esc_html( $tab[1] ); ?>
 				</a>
 			<?php endforeach; ?>

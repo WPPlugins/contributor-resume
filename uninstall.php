@@ -33,6 +33,12 @@ function cresume_uninstall_site() {
 	delete_option( 'cresume_stats_mail_lock' );
 	delete_option( 'cresume_stats_rivals_lock' );
 
+	// Year in review (1.7.0): its heartbeat, its lock and the live photo, a
+	// cache of the current year.
+	wp_clear_scheduled_hook( 'cresume_year_hourly' );
+	delete_option( 'cresume_year_lock' );
+	delete_transient( 'cresume_year_live' );
+
 	// The search of competitors (1.6.0) keeps each answer for 15 minutes:
 	// nothing worth keeping, so it goes even when the data is kept.
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off bulk transient cleanup on uninstall; caching does not apply here.
@@ -78,6 +84,19 @@ function cresume_uninstall_site() {
 	delete_metadata( 'user', 0, $wpdb->get_blog_prefix() . 'cresume_stats_boxes', '', true );
 	delete_metadata( 'user', 0, $wpdb->get_blog_prefix() . 'cresume_stats_mail', '', true );
 	delete_metadata( 'user', 0, $wpdb->get_blog_prefix() . 'cresume_stats_mail_sent', '', true );
+
+	// Year in review (1.7.0): its settings, the photo frozen each 1 January
+	// and the mark of the post it created for each year (one row per year).
+	// The posts, pages and images stay: they belong to whoever wrote them.
+	// The photos are read by name and deleted through the API (one per
+	// year), so a persistent object cache does not keep serving them.
+	delete_option( 'cresume_year' );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off cleanup on uninstall: option names by prefix have no API.
+	$photos = $wpdb->get_col( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'cresume\_year\_photo\_%'" );
+	foreach ( (array) $photos as $photo ) {
+		delete_option( $photo );
+	}
+	delete_metadata( 'post', 0, '_cresume_year', '', true );
 
 	return false;
 }
